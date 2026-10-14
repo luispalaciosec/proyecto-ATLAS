@@ -20,6 +20,7 @@ import { renderBrands, refreshBrandsView } from './pages/brands.js';
 import { renderSettings } from './pages/settings.js';
 import { loadPrivacyIndicator } from './lib/privacy-indicator.js';
 import { renderReviews, refreshReviewsView } from './pages/reviews.js';
+import { renderClients, refreshClientsView } from './pages/clients.js';
 import {
   type AppRoute,
   getState,
@@ -62,6 +63,9 @@ function refreshCurrentRouteView(): void {
       break;
     case '/revisiones':
       refreshReviewsView();
+      break;
+    case '/clientes':
+      refreshClientsView();
       break;
     case '/':
       refreshHomeView();
@@ -157,6 +161,9 @@ function renderCurrentRoute(): void {
       break;
     case '/revisiones':
       renderReviews(shellElements.main);
+      break;
+    case '/clientes':
+      renderClients(shellElements.main);
       break;
     case '/configuracion':
       renderSettings(shellElements.main);

@@ -16,6 +16,8 @@ import {
 
 import { ChatSourcesBuilder } from './lib/chat-sources/build-chat-sources.js';
 import { buildReviews } from './lib/reviews/build-reviews.js';
+import { buildClientDetail, buildClients } from './lib/clients/build-clients.js';
+import type { ClientDetailProduct, ClientsResponseProduct } from './presentation/clients.js';
 import { recordReviewResult, type ReviewResultInput } from './lib/reviews/record-review-result.js';
 import type { ReviewsResponseProduct } from './presentation/reviews.js';
 import type { ChatSourcesProduct } from './presentation/chat-sources.js';
@@ -237,6 +239,26 @@ export class SessionStore {
     }
 
     this.#historySources.set(persisted.workspace, sources);
+  }
+
+  /** Clients of the workspace with decision counts and pending reviews (read-only). */
+  async listClients(workspaceKey: string | undefined, now: Date): Promise<ClientsResponseProduct> {
+    const key = workspaceKey?.trim() || 'default';
+    const session = await this.getOrCreate(key);
+
+    return buildClients(session.client, key, now);
+  }
+
+  /** One client's policy, decisions, evidence and results (read-only). */
+  async getClientDetail(
+    workspaceKey: string | undefined,
+    clientId: string,
+    now: Date,
+  ): Promise<ClientDetailProduct> {
+    const key = workspaceKey?.trim() || 'default';
+    const session = await this.getOrCreate(key);
+
+    return buildClientDetail(session.client, key, clientId, now);
   }
 
   /** Records a decision's 90-day result and returns the refreshed review list. */

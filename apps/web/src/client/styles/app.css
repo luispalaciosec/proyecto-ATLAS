@@ -2874,3 +2874,131 @@
 #reviews-message {
   margin: 0 0 var(--space-4);
 }
+
+/* Clientes */
+.clients-layout {
+  display: grid;
+  gap: var(--space-4);
+}
+
+@media (min-width: 1024px) {
+  .clients-layout {
+    grid-template-columns: minmax(16rem, 1fr) 2fr;
+    align-items: start;
+  }
+
+  .clients-layout .card + .card {
+    margin-top: 0;
+  }
+}
+
+.clients-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+}
+
+.clients-list__button {
+  width: 100%;
+  text-align: left;
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1);
+  padding: var(--space-3);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-md);
+  background: var(--color-surface);
+  color: var(--color-text);
+  cursor: pointer;
+}
+
+.clients-list__button[aria-pressed='true'] {
+  border-color: var(--color-accent);
+}
+
+.clients-list__button--pending {
+  border-left: 3px solid var(--color-warning);
+}
+
+.clients-list__name {
+  font-weight: 600;
+}
+
+.clients-list__facts,
+.client-evidence__by,
+.client-timeline__meta {
+  color: var(--color-text-muted);
+  font-size: 0.85rem;
+}
+
+.client-detail__section {
+  margin: var(--space-4) 0 var(--space-2);
+  font-size: 1rem;
+}
+
+.client-detail__policies {
+  margin: 0;
+  padding-left: var(--space-5);
+}
+
+.client-detail__policies li > span {
+  display: block;
+}
+
+.client-timeline {
+  margin: 0;
+  padding-left: var(--space-5);
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-4);
+}
+
+.client-timeline__header {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+  align-items: center;
+}
+
+.client-timeline__headline {
+  font-weight: 600;
+}
+
+.client-timeline__notes,
+.client-timeline__meta {
+  margin: var(--space-1) 0;
+}
+
+.client-timeline__evidence-title {
+  margin: var(--space-2) 0 var(--space-1);
+  font-weight: 600;
+  font-size: 0.9rem;
+}
+
+.client-timeline__evidence {
+  margin: 0;
+  padding-left: var(--space-4);
+}
+
+.client-timeline__evidence li > * {
+  display: block;
+  margin-top: var(--space-1);
+}
+
+.client-timeline__evidence .review-status {
+  display: inline-block;
+}
+
+.link-button {
+  background: none;
+  border: none;
+  padding: 0;
+  color: var(--color-accent);
+  text-align: left;
+  cursor: pointer;
+  text-decoration: underline;
+  font: inherit;
+}

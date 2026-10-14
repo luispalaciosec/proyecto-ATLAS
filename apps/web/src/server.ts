@@ -10,6 +10,8 @@ import { formatWebUrl, resolveWebHost, resolveWebPort } from './config.js';
 import { formatAtlasError } from './lib/format-atlas-error.js';
 import { registerLlmSettingsRoutes } from './lib/llm-settings/routes.js';
 import { ReviewResultError } from './lib/reviews/record-review-result.js';
+import { ClientNotFoundError } from './lib/clients/build-clients.js';
+import { t } from './i18n/index.js';
 import {
   resolveLlmSettingsFilePath,
   resolveSavedAtlasLlmOptions,
@@ -243,6 +245,40 @@ export function createWebServer(
 
       response.json(await sessionStore.listReviews(workspace, now));
     } catch (error) {
+      next(error);
+    }
+  });
+
+  app.get('/api/clients', async (request, response, next) => {
+    try {
+      const now = options.now?.() ?? new Date();
+
+      response.json(
+        await sessionStore.listClients(resolveWorkspaceParam(request.query.workspace), now),
+      );
+    } catch (error) {
+      next(error);
+    }
+  });
+
+  app.get('/api/clients/detail', async (request, response, next) => {
+    try {
+      const now = options.now?.() ?? new Date();
+      const clientId = resolveQueryParam(request.query.clientId);
+
+      response.json(
+        await sessionStore.getClientDetail(
+          resolveWorkspaceParam(request.query.workspace),
+          clientId,
+          now,
+        ),
+      );
+    } catch (error) {
+      if (error instanceof ClientNotFoundError) {
+        response.status(404).json({ error: t('clients.notFound') });
+        return;
+      }
+
       next(error);
     }
   });

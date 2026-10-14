@@ -5,6 +5,7 @@ import {
   type ReviewsResponseProduct,
 } from '../../presentation/reviews.js';
 import { fetchReviews, recordReviewResult } from '../api/client.js';
+import { openClientByLegalName } from './clients.js';
 import { getState, resolveBrandDisplayName } from '../state/app-state.js';
 
 /**
@@ -197,7 +198,12 @@ function renderRow(item: ReviewItemProduct): HTMLTableRowElement {
     ),
   );
 
-  const clientCell = element('td', undefined, item.clientLegalName);
+  const clientCell = element('td');
+  const clientLink = element('button', 'link-button', item.clientLegalName);
+  clientLink.type = 'button';
+  clientLink.title = t('clients.open');
+  clientLink.addEventListener('click', () => openClientByLegalName(item.clientLegalName));
+  clientCell.append(clientLink);
 
   const decisionCell = element('td');
   decisionCell.append(

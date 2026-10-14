@@ -11,6 +11,7 @@ import type { KnowledgeFoldersResponseProduct } from '../../presentation/map-kno
 import { extractApiErrorMessage } from '../../lib/format-atlas-error.js';
 import type { KnowledgeUploadResponseProduct } from '../../presentation/map-knowledge-upload.js';
 import type { ReviewsResponseProduct } from '../../presentation/reviews.js';
+import type { ClientDetailProduct, ClientsResponseProduct } from '../../presentation/clients.js';
 import type {
   LlmConnectionTestResult,
   LlmSettingsInput,
@@ -236,6 +237,38 @@ export async function fetchReviews(slug: string): Promise<ReviewsResponseProduct
 
   if (!response.ok) {
     throw new Error(payload.error ?? 'Reviews request failed');
+  }
+
+  return payload;
+}
+
+export async function fetchClients(slug: string): Promise<ClientsResponseProduct> {
+  const query = slug === 'default' ? '' : `?workspace=${encodeURIComponent(slug)}`;
+  const response = await fetch(`/api/clients${query}`);
+  const payload = (await response.json()) as ClientsResponseProduct & { error?: string };
+
+  if (!response.ok) {
+    throw new Error(payload.error ?? 'Clients request failed');
+  }
+
+  return payload;
+}
+
+export async function fetchClientDetail(
+  slug: string,
+  clientId: string,
+): Promise<ClientDetailProduct> {
+  const params = new URLSearchParams({ clientId });
+
+  if (slug !== 'default') {
+    params.set('workspace', slug);
+  }
+
+  const response = await fetch(`/api/clients/detail?${params.toString()}`);
+  const payload = (await response.json()) as ClientDetailProduct & { error?: string };
+
+  if (!response.ok) {
+    throw new Error(payload.error ?? 'Client detail request failed');
   }
 
   return payload;

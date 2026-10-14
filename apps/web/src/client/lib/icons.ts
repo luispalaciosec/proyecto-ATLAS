@@ -18,6 +18,7 @@ import {
   Sun,
   TrendingUp,
   Upload,
+  Users,
   type IconNode,
 } from 'lucide';
 
@@ -50,6 +51,7 @@ export const navIcons = {
   brands: Building2,
   activity: TrendingUp,
   reviews: CalendarClock,
+  clients: Users,
   settings: Settings,
 } as const;
 

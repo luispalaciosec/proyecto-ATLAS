@@ -11,6 +11,7 @@ export type AppRoute =
   | '/memoria'
   | '/actividad'
   | '/revisiones'
+  | '/clientes'
   | '/marcas'
   | '/configuracion';
 
@@ -95,6 +96,7 @@ export function normalizeRoute(pathname: string): AppRoute {
   if (pathname === '/conocimiento' || pathname === '/memoria') return '/conocimiento';
   if (pathname === '/actividad') return '/actividad';
   if (pathname === '/revisiones') return '/revisiones';
+  if (pathname === '/clientes') return '/clientes';
   if (pathname === '/marcas') return '/marcas';
   if (pathname === '/configuracion') return '/configuracion';
   return '/';
