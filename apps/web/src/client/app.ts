@@ -18,6 +18,7 @@ import {
 import { renderActivity, refreshActivityView } from './pages/activity.js';
 import { renderBrands, refreshBrandsView } from './pages/brands.js';
 import { renderSettings } from './pages/settings.js';
+import { loadPrivacyIndicator } from './lib/privacy-indicator.js';
 import { renderReviews, refreshReviewsView } from './pages/reviews.js';
 import {
   type AppRoute,
@@ -111,6 +112,8 @@ export async function mountApp(root: HTMLElement): Promise<void> {
   initRouter(() => {
     renderCurrentRoute();
   });
+
+  void loadPrivacyIndicator();
 
   try {
     await loadBrandCatalog();

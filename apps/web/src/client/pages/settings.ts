@@ -16,6 +16,7 @@ import {
   saveLlmSettings,
   testLlmSettings,
 } from '../api/client.js';
+import { renderPrivacyDetails, updatePrivacyIndicator } from '../lib/privacy-indicator.js';
 
 type BusyState = 'idle' | 'loading' | 'testing' | 'saving' | 'resetting';
 
@@ -35,6 +36,7 @@ interface SettingsElements {
   readonly status: HTMLElement;
   readonly statusSummary: HTMLElement;
   readonly statusDetails: HTMLElement;
+  readonly privacy: HTMLElement;
 }
 
 let currentView: LlmSettingsView | undefined;
@@ -66,6 +68,7 @@ function renderTemplate(): string {
         <h2 class="card__title">${t('settings.statusTitle')}</h2>
         <p class="card__body" id="settings-status-summary">${t('settings.loading')}</p>
         <ul class="settings-status__list" id="settings-status-details"></ul>
+        <div id="settings-privacy"></div>
       </article>
 
       <article class="card">
@@ -143,6 +146,7 @@ function collectElements(main: HTMLElement): SettingsElements {
     status: query(main, '#settings-status'),
     statusSummary: query(main, '#settings-status-summary'),
     statusDetails: query(main, '#settings-status-details'),
+    privacy: query(main, '#settings-privacy'),
   };
 }
 
@@ -295,6 +299,8 @@ function errorMessage(error: unknown, fallbackKey: string): string {
 function applyView(els: SettingsElements, view: LlmSettingsView): void {
   currentView = view;
   renderStatus(els, view);
+  els.privacy.replaceChildren(renderPrivacyDetails(view));
+  updatePrivacyIndicator(view);
   fillForm(els, view);
 }
 

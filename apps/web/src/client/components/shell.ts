@@ -80,6 +80,7 @@ export function renderShell(root: HTMLElement): ShellElements {
             <button type="button" class="shell__menu-toggle" id="menu-toggle" aria-label="${t('nav.openMenu')}"></button>
           </div>
           <div class="shell__header-actions">
+            <span class="privacy-indicator" id="llm-privacy-indicator" role="status" hidden></span>
             <button
               type="button"
               class="shell__theme-toggle"

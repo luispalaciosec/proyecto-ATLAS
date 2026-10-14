@@ -374,6 +374,29 @@ export const es = {
     libraryFoldersHint:
       'Las carpetas vacías también aparecen aquí. Selecciona una al subir documentos.',
   },
+  privacy: {
+    indicator: 'IA: {provider} · {model} · {location}',
+    indicatorNoModel: 'IA: {provider} · {location}',
+    notConfigured: 'IA: sin configurar',
+    title: 'Privacidad',
+    endpoint: 'Conexión: {host}',
+    locations: {
+      local: 'Local',
+      private: 'Red privada',
+      external: 'Externo',
+    },
+    warnings: {
+      external: 'Tus mensajes y la información que ATLAS cite salen de este equipo hacia {host}.',
+      private:
+        'El modelo está en otra máquina de tu red ({host}): los datos salen de este equipo, pero no de la red privada.',
+      local:
+        'El modelo se ejecuta en este equipo ({host}). «Local» solo indica adónde se conecta ATLAS: si ese servidor reenvía los datos fuera, ATLAS no puede saberlo.',
+      freeTierUnknown:
+        'ATLAS no puede saber si tu clave es del nivel gratuito. No uses el tier gratuito con datos reales de clientes.',
+      notConfigured:
+        'No hay asistente de IA configurado: ATLAS responde en modo básico y no envía datos a ningún proveedor.',
+    },
+  },
   reviews: {
     title: 'Revisiones',
     subtitle:

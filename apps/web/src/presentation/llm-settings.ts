@@ -72,3 +72,91 @@ export interface LlmConnectionTestResult {
   readonly status?: number;
   readonly latencyMs?: number;
 }
+
+/** Where the configured model runs, from ATLAS' point of view (it cannot see further). */
+export type LlmEndpointLocation = 'local' | 'private' | 'external';
+
+export type LlmPrivacyWarning = 'external' | 'freeTierUnknown' | 'local' | 'private';
+
+export interface LlmPrivacyProduct {
+  readonly configured: boolean;
+  readonly provider?: LlmProviderKind;
+  readonly model?: string;
+  readonly host?: string;
+  readonly location?: LlmEndpointLocation;
+  readonly warnings: readonly LlmPrivacyWarning[];
+}
+
+/** Hosts the providers use when no base URL is set (anthropic SDK default, @atlas/llm default). */
+const IMPLICIT_HOSTS: Readonly<Partial<Record<LlmProviderKind, string>>> = Object.freeze({
+  anthropic: 'api.anthropic.com',
+  'openai-compatible': 'dashscope.aliyuncs.com',
+});
+
+function endpointHost(view: LlmSettingsView): string | undefined {
+  if (view.baseUrl !== undefined) {
+    try {
+      return new URL(view.baseUrl).hostname.toLowerCase();
+    } catch {
+      return undefined;
+    }
+  }
+
+  const kind = view.provider ?? 'anthropic';
+  const implicit = IMPLICIT_HOSTS[kind] ?? LLM_DEFAULT_BASE_URLS[kind];
+
+  if (implicit === undefined) {
+    return undefined;
+  }
+
+  return implicit.includes('://') ? new URL(implicit).hostname.toLowerCase() : implicit;
+}
+
+export function classifyLlmHost(host: string): LlmEndpointLocation {
+  const bare = host.replace(/^\[|\]$/g, '');
+
+  if (
+    bare === 'localhost' ||
+    bare.endsWith('.localhost') ||
+    bare === '::1' ||
+    /^127\.\d+\.\d+\.\d+$/.test(bare)
+  ) {
+    return 'local';
+  }
+
+  if (
+    /^10\.\d+\.\d+\.\d+$/.test(bare) ||
+    /^192\.168\.\d+\.\d+$/.test(bare) ||
+    /^172\.(1[6-9]|2\d|3[01])\.\d+\.\d+$/.test(bare) ||
+    bare.endsWith('.local')
+  ) {
+    return 'private';
+  }
+
+  return 'external';
+}
+
+/** Privacy summary of the active LLM configuration. Never includes the key. */
+export function describeLlmPrivacy(view: LlmSettingsView): LlmPrivacyProduct {
+  if (!view.configured) {
+    return Object.freeze({ configured: false, warnings: Object.freeze([]) });
+  }
+
+  const provider = view.provider ?? 'anthropic';
+  const host = endpointHost(view);
+  const location = host !== undefined ? classifyLlmHost(host) : 'external';
+  const warnings: LlmPrivacyWarning[] = [location];
+
+  if (provider === 'gemini' || host === 'generativelanguage.googleapis.com') {
+    warnings.push('freeTierUnknown');
+  }
+
+  return Object.freeze({
+    configured: true,
+    provider,
+    ...(view.model !== undefined ? { model: view.model } : {}),
+    ...(host !== undefined ? { host } : {}),
+    location,
+    warnings: Object.freeze(warnings),
+  });
+}
