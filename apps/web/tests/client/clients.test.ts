@@ -124,7 +124,8 @@ describe('renderClients', () => {
       'client.importadora-andina-demo',
     ]);
     expect(buttons[0]?.classList.contains('clients-list__button--pending')).toBe(true);
-    expect(buttons[0]?.textContent).toContain('1 revisiones pendientes');
+    expect(buttons[0]?.textContent).toContain('1 revisión pendiente');
+    expect(buttons[0]?.textContent).toContain('2 decisiones');
     expect(main.querySelector('#clients-detail')?.hasAttribute('hidden')).toBe(true);
 
     buttons[1]!.click();

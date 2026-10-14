@@ -47,10 +47,18 @@ export function openClientByLegalName(legalName: string): void {
 }
 
 function summaryFacts(client: ClientSummaryProduct): string[] {
-  const facts = [t('clients.decisionsCount', { count: client.decisions })];
+  const facts = [
+    client.decisions === 1
+      ? t('clients.decisionsCountOne')
+      : t('clients.decisionsCount', { count: client.decisions }),
+  ];
 
   if (client.pendingReviews > 0) {
-    facts.push(t('clients.pendingCount', { count: client.pendingReviews }));
+    facts.push(
+      client.pendingReviews === 1
+        ? t('clients.pendingCountOne')
+        : t('clients.pendingCount', { count: client.pendingReviews }),
+    );
   }
 
   if (client.lastDecisionAt !== undefined) {
