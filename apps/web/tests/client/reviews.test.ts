@@ -216,3 +216,20 @@ describe('recording a result from Revisiones', () => {
     expect(recordReviewResult).toHaveBeenCalledTimes(1);
   });
 });
+
+describe('CSV export link', () => {
+  it('points to the export of the active brand', async () => {
+    document.body.innerHTML = '<main id="main"></main>';
+    setActiveWorkspace('demo-torres', { resetChat: true });
+    fetchReviews.mockResolvedValue(DATA);
+    const main = document.querySelector('#main') as HTMLElement;
+
+    renderReviews(main);
+    await flushUi();
+
+    const link = main.querySelector('#reviews-export') as HTMLAnchorElement;
+    expect(link.textContent).toBe('Exportar CSV');
+    expect(link.getAttribute('href')).toBe('/api/decisions/export?workspace=demo-torres');
+    expect(link.hasAttribute('download')).toBe(true);
+  });
+});

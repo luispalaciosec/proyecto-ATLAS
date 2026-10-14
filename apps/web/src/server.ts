@@ -249,6 +249,23 @@ export function createWebServer(
     }
   });
 
+  app.get('/api/decisions/export', async (request, response, next) => {
+    try {
+      const now = options.now?.() ?? new Date();
+      const { fileName, csv } = await sessionStore.exportDecisionsCsv(
+        resolveWorkspaceParam(request.query.workspace),
+        now,
+      );
+
+      response.setHeader('content-type', 'text/csv; charset=utf-8');
+      response.setHeader('content-disposition', `attachment; filename="${fileName}"`);
+      response.setHeader('cache-control', 'no-store');
+      response.send(csv);
+    } catch (error) {
+      next(error);
+    }
+  });
+
   app.get('/api/clients', async (request, response, next) => {
     try {
       const now = options.now?.() ?? new Date();

@@ -310,11 +310,26 @@ export function renderReviews(main: HTMLElement): void {
         <h1 class="page__title">${t('reviews.title')}</h1>
         <p class="page__subtitle">${t('reviews.subtitle')}</p>
         <p class="page__subtitle" id="reviews-brand"></p>
+        <div class="actions-row">
+          <a class="btn btn--secondary" id="reviews-export" download></a>
+        </div>
       </header>
       <p id="reviews-message" role="status" aria-live="polite" hidden></p>
       <article class="card" id="reviews-content" aria-live="polite" aria-busy="true"></article>
     </section>
   `;
+
+  const exportLink = main.querySelector<HTMLAnchorElement>('#reviews-export');
+
+  if (exportLink !== null) {
+    const workspace = getState().activeWorkspace;
+    exportLink.textContent = t('exportCsv.action');
+    exportLink.title = t('exportCsv.hint');
+    exportLink.href =
+      workspace === 'default'
+        ? '/api/decisions/export'
+        : `/api/decisions/export?workspace=${encodeURIComponent(workspace)}`;
+  }
 
   const brand = main.querySelector('#reviews-brand');
 

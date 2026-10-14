@@ -18,6 +18,10 @@ import { t } from './i18n/index.js';
 import { ChatSourcesBuilder } from './lib/chat-sources/build-chat-sources.js';
 import { buildReviews } from './lib/reviews/build-reviews.js';
 import { buildClientDetail, buildClients } from './lib/clients/build-clients.js';
+import {
+  buildDecisionsCsv,
+  decisionsCsvFileName,
+} from './lib/decisions-export/build-decisions-csv.js';
 import type { ClientDetailProduct, ClientsResponseProduct } from './presentation/clients.js';
 import { recordReviewResult, type ReviewResultInput } from './lib/reviews/record-review-result.js';
 import type { ReviewsResponseProduct } from './presentation/reviews.js';
@@ -240,6 +244,20 @@ export class SessionStore {
     }
 
     this.#historySources.set(persisted.workspace, sources);
+  }
+
+  /** CSV of every decision with review status and cited evidence (read-only). */
+  async exportDecisionsCsv(
+    workspaceKey: string | undefined,
+    now: Date,
+  ): Promise<{ readonly fileName: string; readonly csv: string }> {
+    const key = workspaceKey?.trim() || 'default';
+    const session = await this.getOrCreate(key);
+
+    return {
+      fileName: decisionsCsvFileName(key, now),
+      csv: await buildDecisionsCsv(session.client, now),
+    };
   }
 
   /** Clients of the workspace with decision counts and pending reviews (read-only). */
