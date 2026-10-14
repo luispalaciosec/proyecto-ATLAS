@@ -1,5 +1,13 @@
 @import './tokens.css';
 
+/*
+ * The hidden attribute must always hide, even on elements whose class sets display
+ * (e.g. .form-field is display: flex, which kept the "URL base" field visible for Anthropic).
+ */
+[hidden] {
+  display: none !important;
+}
+
 .shell {
   display: flex;
   min-height: 100vh;

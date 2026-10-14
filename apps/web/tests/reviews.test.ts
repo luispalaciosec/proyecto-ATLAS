@@ -10,7 +10,7 @@ import { createAtlas } from '@atlas/sdk';
 import type { Express } from 'express';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 
-import { buildReviews, reviewStatus } from '../src/lib/reviews/build-reviews.js';
+import { buildReviews, localToday, reviewStatus } from '../src/lib/reviews/build-reviews.js';
 import type { ReviewsResponseProduct } from '../src/presentation/reviews.js';
 import { createWebServer } from '../src/server.js';
 import { SessionStore } from '../src/session-store.js';
@@ -19,7 +19,8 @@ const SEED_SCRIPT = fileURLToPath(
   new URL('../../../scripts/demo/seed-demo-torres.mjs', import.meta.url),
 );
 const BRAND = 'demo-torres';
-const DEMO_DAY = new Date('2026-10-13T15:00:00.000Z');
+// Noon UTC: the same calendar day in every time zone from UTC-11 to UTC+11.
+const DEMO_DAY = new Date('2026-10-13T12:00:00.000Z');
 
 async function withServer<T>(app: Express, run: (baseUrl: string) => Promise<T>): Promise<T> {
   const server: Server = createServer(app);
@@ -213,5 +214,33 @@ describe('GET /api/reviews on the demo brand', () => {
         daysUntilReview: 10,
       });
     });
+  });
+});
+
+describe('today on the server calendar', () => {
+  const savedTz = process.env.TZ;
+
+  afterEach(() => {
+    if (savedTz === undefined) {
+      delete process.env.TZ;
+    } else {
+      process.env.TZ = savedTz;
+    }
+  });
+
+  it('uses the local date in the evening of a time zone behind UTC', () => {
+    process.env.TZ = 'America/Guayaquil'; // UTC-5, no DST
+    // 2026-10-14 02:30 UTC is still 2026-10-13 21:30 in Ecuador.
+    const evening = new Date('2026-10-14T02:30:00.000Z');
+
+    expect(new Date(localToday(evening)).toISOString().slice(0, 10)).toBe('2026-10-13');
+  });
+
+  it('uses the local date just after midnight in a time zone ahead of UTC', () => {
+    process.env.TZ = 'Asia/Tokyo'; // UTC+9
+    // 2026-10-13 16:00 UTC is already 2026-10-14 01:00 in Tokyo.
+    const night = new Date('2026-10-13T16:00:00.000Z');
+
+    expect(new Date(localToday(night)).toISOString().slice(0, 10)).toBe('2026-10-14');
   });
 });

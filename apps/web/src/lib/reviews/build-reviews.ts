@@ -44,8 +44,13 @@ function toIsoDate(time: number): string {
   return new Date(time).toISOString().slice(0, 10);
 }
 
-export function utcToday(now: Date): number {
-  return Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), now.getUTCDate());
+/**
+ * Today's date on the server's own calendar (its local time zone), as midnight UTC so it can be
+ * compared with the YYYY-MM-DD decision dates. Using the UTC calendar instead shifted "today" by
+ * one day in the evening for time zones behind UTC (e.g. after 19:00 in Ecuador).
+ */
+export function localToday(now: Date): number {
+  return Date.UTC(now.getFullYear(), now.getMonth(), now.getDate());
 }
 
 export function isResultEvidence(evidence: StoredRecord): boolean {
@@ -93,7 +98,7 @@ export async function buildReviews(
   workspace: string,
   now: Date,
 ): Promise<ReviewsResponseProduct> {
-  const today = utcToday(now);
+  const today = localToday(now);
   const { records } = await atlas.memory.listRecords({ recordType: 'Decision' });
   const items: ReviewItemProduct[] = [];
 

@@ -47,7 +47,7 @@ export interface ReviewItemProduct {
 
 export interface ReviewsResponseProduct {
   readonly workspace: string;
-  /** The date the statuses were computed for (YYYY-MM-DD, UTC). */
+  /** The date the statuses were computed for (YYYY-MM-DD, server's local calendar). */
   readonly today: string;
   readonly items: readonly ReviewItemProduct[];
   readonly counts: Readonly<Record<ReviewStatus, number>>;
