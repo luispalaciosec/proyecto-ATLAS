@@ -4,7 +4,7 @@ import {
   type ReviewItemProduct,
   type ReviewsResponseProduct,
 } from '../../presentation/reviews.js';
-import { fetchReviews } from '../api/client.js';
+import { fetchReviews, recordReviewResult } from '../api/client.js';
 import { getState, resolveBrandDisplayName } from '../state/app-state.js';
 
 /**
@@ -76,11 +76,99 @@ function reviewCell(item: ReviewItemProduct): HTMLTableCellElement {
   return cell;
 }
 
+function showMessage(text: string, tone: 'ok' | 'error'): void {
+  const message = boundMain?.querySelector<HTMLElement>('#reviews-message');
+
+  if (message !== null && message !== undefined) {
+    message.hidden = false;
+    message.textContent = text;
+    message.className = `settings-result settings-result--${tone}`;
+  }
+}
+
+/** Inline form that records the 90-day result of one decision. */
+function renderResultForm(cell: HTMLTableCellElement, item: ReviewItemProduct): void {
+  const form = element('form', 'review-result-form');
+  const fieldId = `review-result-${item.decisionId}`;
+  const byId = `review-result-by-${item.decisionId}`;
+
+  const label = element('label', 'form-field__label', t('reviews.resultLabel'));
+  label.htmlFor = fieldId;
+  const textarea = element('textarea', 'form-field__input');
+  textarea.id = fieldId;
+  textarea.rows = 3;
+  textarea.maxLength = 2000;
+  textarea.placeholder = t('reviews.resultPlaceholder');
+
+  const byLabel = element('label', 'form-field__label', t('reviews.recordedByLabel'));
+  byLabel.htmlFor = byId;
+  const byInput = element('input', 'form-field__input');
+  byInput.id = byId;
+  byInput.maxLength = 120;
+  byInput.placeholder = t('reviews.recordedByPlaceholder');
+
+  const save = element('button', 'btn btn--primary', t('reviews.saveResult'));
+  save.type = 'submit';
+  const cancel = element('button', 'btn btn--ghost', t('reviews.cancel'));
+  cancel.type = 'button';
+  const actions = element('div', 'actions-row');
+  actions.append(save, cancel);
+
+  form.append(label, textarea, byLabel, byInput, actions);
+  cell.replaceChildren(form);
+  textarea.focus();
+
+  cancel.addEventListener('click', () => {
+    cell.replaceWith(resultCell(item));
+  });
+
+  form.addEventListener('submit', (event) => {
+    event.preventDefault();
+    save.disabled = true;
+    save.textContent = t('reviews.savingResult');
+
+    void recordReviewResult(
+      getState().activeWorkspace,
+      item.decisionId,
+      textarea.value,
+      byInput.value,
+    )
+      .then(({ reviews }) => {
+        const content = boundMain?.querySelector<HTMLElement>('#reviews-content');
+
+        if (content !== null && content !== undefined) {
+          paint(content, reviews);
+        }
+
+        showMessage(t('reviews.resultSaved', { client: item.clientLegalName }), 'ok');
+      })
+      .catch((error: unknown) => {
+        save.disabled = false;
+        save.textContent = t('reviews.saveResult');
+        showMessage(
+          error instanceof Error && error.message.length > 0
+            ? error.message
+            : t('reviews.resultSaveError'),
+          'error',
+        );
+      });
+  });
+}
+
 function resultCell(item: ReviewItemProduct): HTMLTableCellElement {
   const cell = element('td');
 
   if (item.results.length === 0) {
     cell.append(element('span', 'reviews-table__muted', t('reviews.noResult')));
+
+    const button = element(
+      'button',
+      'btn btn--secondary review-result-open',
+      t('reviews.recordResult'),
+    );
+    button.type = 'button';
+    button.addEventListener('click', () => renderResultForm(cell, item));
+    cell.append(button);
     return cell;
   }
 
@@ -217,6 +305,7 @@ export function renderReviews(main: HTMLElement): void {
         <p class="page__subtitle">${t('reviews.subtitle')}</p>
         <p class="page__subtitle" id="reviews-brand"></p>
       </header>
+      <p id="reviews-message" role="status" aria-live="polite" hidden></p>
       <article class="card" id="reviews-content" aria-live="polite" aria-busy="true"></article>
     </section>
   `;

@@ -64,7 +64,12 @@ export function isResultEvidence(evidence: StoredRecord): boolean {
 
 function evidenceLabel(evidence: StoredRecord): string {
   const text = recordText(evidence);
-  const label = readStringField(text, 'sourceLabel') ?? readStringField(text, 'content') ?? '';
+  const sourceLabel = readStringField(text, 'sourceLabel');
+  // The result-convention label says nothing about the result itself: show the content instead.
+  const label =
+    (sourceLabel !== RESULT_EVIDENCE_SOURCE_LABEL ? sourceLabel : undefined) ??
+    readStringField(text, 'content') ??
+    '';
   const flat = label.replace(/\s+/g, ' ').trim();
 
   return flat.length <= 90 ? flat : `${flat.slice(0, 89)}…`;
@@ -89,6 +94,57 @@ export function reviewStatus(
   return daysUntilReview <= REVIEW_DUE_SOON_DAYS ? 'due_soon' : 'on_track';
 }
 
+/** Review row for one decision record, plus every evidence record it cites. */
+export async function buildReviewItem(
+  atlas: Atlas,
+  decision: StoredRecord,
+  today: number,
+): Promise<{ readonly item: ReviewItemProduct; readonly evidence: readonly StoredRecord[] }> {
+  const decisionId = recordEntityId(decision);
+  const text = recordText(decision);
+  const decidedAt = readStringField(text, 'decidedAt') ?? '';
+  const decidedTime = parseIsoDate(decidedAt);
+  const reviewTime =
+    decidedTime !== undefined ? decidedTime + REVIEW_PERIOD_DAYS * DAY_MS : undefined;
+  const daysUntilReview =
+    reviewTime !== undefined ? Math.round((reviewTime - today) / DAY_MS) : undefined;
+  // Sequential reads: the memory engine rejects concurrent ones.
+  const evidence = (
+    (await atlas.org.getRelated(decisionId, 'cites')) as readonly StoredRecord[]
+  ).filter((record) => record.type === 'Evidence');
+  const results: ReviewEvidenceProduct[] = evidence
+    .filter(isResultEvidence)
+    .map((record) => ({ id: recordEntityId(record), label: evidenceLabel(record) }));
+  const outcome = readStringField(text, 'outcome');
+  const requestedPercent = readNumberField(text, 'requestedPercent');
+  const approvedPercent = readNumberField(text, 'approvedPercent');
+  const subjectType = readStringField(text, 'subjectType');
+  const decidedBy = readStringField(text, 'decidedBy');
+
+  const item: ReviewItemProduct = Object.freeze({
+    decisionId,
+    clientLegalName: readStringField(text, 'clientLegalName') ?? decisionId,
+    ...(subjectType !== undefined ? { subjectType } : {}),
+    ...(outcome === 'approved' || outcome === 'rejected' ? { outcome } : {}),
+    ...(requestedPercent !== undefined ? { requestedPercent } : {}),
+    ...(approvedPercent !== undefined ? { approvedPercent } : {}),
+    decidedAt,
+    ...(decidedBy !== undefined ? { decidedBy } : {}),
+    ...(reviewTime !== undefined ? { reviewDate: toIsoDate(reviewTime) } : {}),
+    ...(daysUntilReview !== undefined ? { daysUntilReview } : {}),
+    status: reviewStatus(results.length > 0, daysUntilReview),
+    results: Object.freeze(results),
+  });
+
+  return Object.freeze({ item, evidence });
+}
+
+export async function listDecisionRecords(atlas: Atlas): Promise<readonly StoredRecord[]> {
+  const { records } = await atlas.memory.listRecords({ recordType: 'Decision' });
+
+  return latestByEntityId(records as readonly StoredRecord[]);
+}
+
 /**
  * Lists every decision of the workspace with its review date (decidedAt + 90 days) and status.
  * Read-only: Decision records via atlas.memory.listRecords, cited evidence via atlas.org.getRelated.
@@ -99,45 +155,10 @@ export async function buildReviews(
   now: Date,
 ): Promise<ReviewsResponseProduct> {
   const today = localToday(now);
-  const { records } = await atlas.memory.listRecords({ recordType: 'Decision' });
   const items: ReviewItemProduct[] = [];
 
-  for (const decision of latestByEntityId(records as readonly StoredRecord[])) {
-    const decisionId = recordEntityId(decision);
-    const text = recordText(decision);
-    const decidedAt = readStringField(text, 'decidedAt') ?? '';
-    const decidedTime = parseIsoDate(decidedAt);
-    const reviewTime =
-      decidedTime !== undefined ? decidedTime + REVIEW_PERIOD_DAYS * DAY_MS : undefined;
-    const daysUntilReview =
-      reviewTime !== undefined ? Math.round((reviewTime - today) / DAY_MS) : undefined;
-    // Sequential reads: the memory engine rejects concurrent ones.
-    const evidence = (await atlas.org.getRelated(decisionId, 'cites')) as readonly StoredRecord[];
-    const results: ReviewEvidenceProduct[] = evidence
-      .filter((record) => record.type === 'Evidence' && isResultEvidence(record))
-      .map((record) => ({ id: recordEntityId(record), label: evidenceLabel(record) }));
-    const outcome = readStringField(text, 'outcome');
-    const requestedPercent = readNumberField(text, 'requestedPercent');
-    const approvedPercent = readNumberField(text, 'approvedPercent');
-    const subjectType = readStringField(text, 'subjectType');
-    const decidedBy = readStringField(text, 'decidedBy');
-
-    items.push(
-      Object.freeze({
-        decisionId,
-        clientLegalName: readStringField(text, 'clientLegalName') ?? decisionId,
-        ...(subjectType !== undefined ? { subjectType } : {}),
-        ...(outcome === 'approved' || outcome === 'rejected' ? { outcome } : {}),
-        ...(requestedPercent !== undefined ? { requestedPercent } : {}),
-        ...(approvedPercent !== undefined ? { approvedPercent } : {}),
-        decidedAt,
-        ...(decidedBy !== undefined ? { decidedBy } : {}),
-        ...(reviewTime !== undefined ? { reviewDate: toIsoDate(reviewTime) } : {}),
-        ...(daysUntilReview !== undefined ? { daysUntilReview } : {}),
-        status: reviewStatus(results.length > 0, daysUntilReview),
-        results: Object.freeze(results),
-      }),
-    );
+  for (const decision of await listDecisionRecords(atlas)) {
+    items.push((await buildReviewItem(atlas, decision, today)).item);
   }
 
   items.sort(

@@ -117,7 +117,7 @@ describe('buildReviews', () => {
     });
     expect(byId['record.decision.con-etiqueta']).toMatchObject({
       status: 'with_result',
-      results: [{ id: 'record.evidence.medicion-b', label: 'resultado-90-dias' }],
+      results: [{ id: 'record.evidence.medicion-b', label: 'Resultado ficticio B' }],
     });
     expect(byId['record.decision.limite-14']).toMatchObject({
       status: 'due_soon',
@@ -242,5 +242,123 @@ describe('today on the server calendar', () => {
     const night = new Date('2026-10-13T16:00:00.000Z');
 
     expect(new Date(localToday(night)).toISOString().slice(0, 10)).toBe('2026-10-14');
+  });
+});
+
+describe('POST /api/reviews/result', () => {
+  const savedCwd = process.cwd();
+  const savedRoot = process.env.ATLAS_WORKSPACES_ROOT;
+  let root = '';
+
+  beforeEach(() => {
+    root = mkdtempSync(join(tmpdir(), 'atlas-review-result-'));
+    process.chdir(root);
+    process.env.ATLAS_WORKSPACES_ROOT = join(root, '.atlas', 'workspaces');
+    loadOrCreateBrandProfile(
+      resolveWorkspacePaths(BRAND, process.env.ATLAS_WORKSPACES_ROOT),
+      'Demo Torres',
+    );
+    execFileSync(process.execPath, [SEED_SCRIPT, '--brand', BRAND], {
+      cwd: root,
+      env: { ...process.env, ATLAS_WEB_PORT: '1' },
+    });
+  });
+
+  afterEach(() => {
+    process.chdir(savedCwd);
+    if (savedRoot === undefined) {
+      delete process.env.ATLAS_WORKSPACES_ROOT;
+    } else {
+      process.env.ATLAS_WORKSPACES_ROOT = savedRoot;
+    }
+    rmSync(root, { recursive: true, force: true });
+  });
+
+  async function post(baseUrl: string, body: Record<string, unknown>) {
+    const response = await fetch(`${baseUrl}/api/reviews/result`, {
+      method: 'POST',
+      headers: { 'content-type': 'application/json' },
+      body: JSON.stringify({ workspace: BRAND, ...body }),
+    });
+
+    return { status: response.status, json: (await response.json()) as Record<string, unknown> };
+  }
+
+  it('records the result, links it to the decision and keeps it after a restart', async () => {
+    const app = createWebServer(new SessionStore(), { now: () => DEMO_DAY });
+
+    await withServer(app, async (baseUrl) => {
+      const first = await post(baseUrl, {
+        decisionId: 'record.decision.agroexport-2026-06',
+        content: 'Resultado ficticio: el cliente <b>aceptó</b> la tarifa estándar.',
+        recordedBy: 'Gerencia Comercial',
+      });
+      const reviews = first.json.reviews as ReviewsResponseProduct;
+      const item = reviews.items.find(
+        (entry) => entry.decisionId === 'record.decision.agroexport-2026-06',
+      );
+
+      expect(first.status).toBe(201);
+      expect(first.json.evidenceId).toBe('record.evidence.resultado-agroexport-2026-06');
+      expect(item).toMatchObject({
+        status: 'with_result',
+        results: [
+          {
+            id: 'record.evidence.resultado-agroexport-2026-06',
+            label: 'Resultado ficticio: el cliente <b>aceptó</b> la tarifa estándar.',
+          },
+        ],
+      });
+      expect(reviews.counts.overdue).toBe(0);
+      expect(reviews.counts.with_result).toBe(4);
+
+      const second = await post(baseUrl, {
+        decisionId: 'record.decision.agroexport-2026-06',
+        content: 'Segunda medición ficticia.',
+      });
+      expect(second.json.evidenceId).toBe('record.evidence.resultado-agroexport-2026-06-2');
+    });
+
+    // A fresh store reads the brand memory from disk: the result is still there and the org
+    // tools see it as cited evidence.
+    const restarted = new SessionStore();
+    const session = await restarted.getOrCreate(BRAND);
+    const history = await session.client.org.resolveDecisionHistoryWithEvidence(
+      'Agroexport Costa Demo S.A.',
+    );
+    const june = history.find(
+      (entry) => entry.decision.metadata.entityId === 'record.decision.agroexport-2026-06',
+    );
+
+    expect(june?.evidence.map((record) => record.metadata.entityId)).toEqual(
+      expect.arrayContaining([
+        'record.evidence.resultado-agroexport-2026-06',
+        'record.evidence.resultado-agroexport-2026-06-2',
+      ]),
+    );
+  });
+
+  it.each([
+    [
+      { decisionId: 'record.decision.agroexport-2026-06', content: '   ' },
+      400,
+      'Escribe el resultado',
+    ],
+    [{ decisionId: '../../etc', content: 'x' }, 400, 'no es válida'],
+    [{ decisionId: 'record.decision.no-existe', content: 'x' }, 404, 'No encontramos esa decisión'],
+    [
+      { decisionId: 'record.decision.agroexport-2026-06', content: 'x'.repeat(2001) },
+      400,
+      'no puede superar 2000',
+    ],
+  ])('rejects invalid input with a readable message (%#)', async (body, status, message) => {
+    const app = createWebServer(new SessionStore(), { now: () => DEMO_DAY });
+
+    await withServer(app, async (baseUrl) => {
+      const result = await post(baseUrl, body);
+
+      expect(result.status).toBe(status);
+      expect(String(result.json.error)).toContain(message);
+    });
   });
 });

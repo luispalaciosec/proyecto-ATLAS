@@ -9,6 +9,7 @@ import multer from 'multer';
 import { formatWebUrl, resolveWebHost, resolveWebPort } from './config.js';
 import { formatAtlasError } from './lib/format-atlas-error.js';
 import { registerLlmSettingsRoutes } from './lib/llm-settings/routes.js';
+import { ReviewResultError } from './lib/reviews/record-review-result.js';
 import {
   resolveLlmSettingsFilePath,
   resolveSavedAtlasLlmOptions,
@@ -242,6 +243,27 @@ export function createWebServer(
 
       response.json(await sessionStore.listReviews(workspace, now));
     } catch (error) {
+      next(error);
+    }
+  });
+
+  app.post('/api/reviews/result', async (request, response, next) => {
+    try {
+      const body = (request.body ?? {}) as Record<string, unknown>;
+      const now = options.now?.() ?? new Date();
+      const payload = await sessionStore.recordReviewResult(
+        resolveWorkspaceParam(body.workspace),
+        { decisionId: body.decisionId, content: body.content, recordedBy: body.recordedBy },
+        now,
+      );
+
+      response.status(201).json(payload);
+    } catch (error) {
+      if (error instanceof ReviewResultError) {
+        response.status(error.statusCode).json({ error: error.message });
+        return;
+      }
+
       next(error);
     }
   });

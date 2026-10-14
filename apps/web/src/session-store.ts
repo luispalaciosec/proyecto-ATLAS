@@ -16,6 +16,7 @@ import {
 
 import { ChatSourcesBuilder } from './lib/chat-sources/build-chat-sources.js';
 import { buildReviews } from './lib/reviews/build-reviews.js';
+import { recordReviewResult, type ReviewResultInput } from './lib/reviews/record-review-result.js';
 import type { ReviewsResponseProduct } from './presentation/reviews.js';
 import type { ChatSourcesProduct } from './presentation/chat-sources.js';
 import {
@@ -236,6 +237,19 @@ export class SessionStore {
     }
 
     this.#historySources.set(persisted.workspace, sources);
+  }
+
+  /** Records a decision's 90-day result and returns the refreshed review list. */
+  async recordReviewResult(
+    workspaceKey: string | undefined,
+    input: ReviewResultInput,
+    now: Date,
+  ): Promise<{ readonly evidenceId: string; readonly reviews: ReviewsResponseProduct }> {
+    const key = workspaceKey?.trim() || 'default';
+    const session = await this.getOrCreate(key);
+    const evidenceId = await recordReviewResult(session.client, input, now);
+
+    return { evidenceId, reviews: await buildReviews(session.client, key, now) };
   }
 
   /** Decisions of the workspace with their 90-day review status (read-only). */

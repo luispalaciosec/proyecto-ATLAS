@@ -241,6 +241,30 @@ export async function fetchReviews(slug: string): Promise<ReviewsResponseProduct
   return payload;
 }
 
+export async function recordReviewResult(
+  slug: string,
+  decisionId: string,
+  content: string,
+  recordedBy: string,
+): Promise<{ evidenceId: string; reviews: ReviewsResponseProduct }> {
+  const response = await fetch('/api/reviews/result', {
+    method: 'POST',
+    headers: { 'content-type': 'application/json' },
+    body: JSON.stringify({ ...workspaceBody(slug), decisionId, content, recordedBy }),
+  });
+  const payload = (await response.json()) as {
+    evidenceId: string;
+    reviews: ReviewsResponseProduct;
+    error?: string;
+  };
+
+  if (!response.ok) {
+    throw new Error(payload.error ?? 'Review result request failed');
+  }
+
+  return payload;
+}
+
 export async function fetchActivity(
   slug: string,
   options?: { limit?: number; type?: ActivityItemType },

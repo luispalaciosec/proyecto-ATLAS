@@ -6,6 +6,7 @@ import type {
   ChatSourceProduct,
   ChatSourcesProduct,
 } from '../../presentation/chat-sources.js';
+import { RESULT_EVIDENCE_SOURCE_LABEL } from '../../presentation/reviews.js';
 import {
   readNumberField,
   readStringField,
@@ -90,11 +91,13 @@ function describeOrgRecord(
     case 'evidence':
     default: {
       const content = readStringField(text, 'content');
+      const sourceLabel = readStringField(text, 'sourceLabel');
       return {
         ...base,
         label:
-          readStringField(text, 'sourceLabel') ??
-          (content !== undefined ? shorten(content) : entityId),
+          (sourceLabel !== undefined && sourceLabel !== RESULT_EVIDENCE_SOURCE_LABEL
+            ? sourceLabel
+            : undefined) ?? (content !== undefined ? shorten(content) : entityId),
       };
     }
   }

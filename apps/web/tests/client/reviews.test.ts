@@ -8,10 +8,15 @@ import { normalizeRoute, setActiveWorkspace } from '../../src/client/state/app-s
 import type { ReviewsResponseProduct } from '../../src/presentation/reviews.js';
 
 const fetchReviews = vi.fn();
+const recordReviewResult = vi.fn();
 
 vi.mock('../../src/client/api/client.js', async (importOriginal) => {
   const actual = await importOriginal<typeof import('../../src/client/api/client.js')>();
-  return { ...actual, fetchReviews: (...args: unknown[]) => fetchReviews(...args) };
+  return {
+    ...actual,
+    fetchReviews: (...args: unknown[]) => fetchReviews(...args),
+    recordReviewResult: (...args: unknown[]) => recordReviewResult(...args),
+  };
 });
 
 async function flushUi(): Promise<void> {
@@ -122,5 +127,92 @@ describe('renderReviews', () => {
     renderReviews(main);
     await flushUi();
     expect(main.textContent).toContain('No pudimos cargar las revisiones.');
+  });
+});
+
+describe('recording a result from Revisiones', () => {
+  beforeEach(() => {
+    document.body.innerHTML = '<main id="main"></main>';
+    setActiveWorkspace('demo-torres', { resetChat: true });
+    fetchReviews.mockReset();
+    recordReviewResult.mockReset();
+  });
+
+  it('opens an inline form, saves and repaints with the new status', async () => {
+    fetchReviews.mockResolvedValue(DATA);
+    recordReviewResult.mockResolvedValue({
+      evidenceId: 'record.evidence.resultado-agroexport-2026-06',
+      reviews: {
+        ...DATA,
+        counts: { ...DATA.counts, overdue: 0, with_result: 2 },
+        items: DATA.items.map((item) =>
+          item.decisionId === 'record.decision.agroexport-2026-06'
+            ? {
+                ...item,
+                status: 'with_result' as const,
+                results: [
+                  { id: 'record.evidence.resultado-agroexport-2026-06', label: 'Aceptó la tarifa' },
+                ],
+              }
+            : item,
+        ),
+      },
+    });
+    const main = document.querySelector('#main') as HTMLElement;
+
+    renderReviews(main);
+    await flushUi();
+
+    const firstRow = main.querySelector('tbody tr') as HTMLElement;
+    (firstRow.querySelector('.review-result-open') as HTMLButtonElement).click();
+
+    const textarea = firstRow.querySelector('textarea') as HTMLTextAreaElement;
+    const recordedBy = firstRow.querySelector('input') as HTMLInputElement;
+    textarea.value = 'Aceptó la tarifa';
+    recordedBy.value = 'Gerencia Comercial';
+    (firstRow.querySelector('form') as HTMLFormElement).dispatchEvent(
+      new Event('submit', { cancelable: true }),
+    );
+    await flushUi();
+
+    expect(recordReviewResult).toHaveBeenCalledWith(
+      'demo-torres',
+      'record.decision.agroexport-2026-06',
+      'Aceptó la tarifa',
+      'Gerencia Comercial',
+    );
+    expect(main.querySelector('#reviews-message')?.textContent).toBe(
+      'Resultado registrado para <b>Agroexport</b> Costa Demo S.A..',
+    );
+    expect(main.textContent).toContain('Vencida: 0');
+    expect(main.textContent).toContain('Aceptó la tarifa');
+  });
+
+  it('cancels without saving and shows server errors', async () => {
+    fetchReviews.mockResolvedValue(DATA);
+    recordReviewResult.mockRejectedValue(new Error('Escribe el resultado observado.'));
+    const main = document.querySelector('#main') as HTMLElement;
+
+    renderReviews(main);
+    await flushUi();
+
+    let row = main.querySelector('tbody tr') as HTMLElement;
+    (row.querySelector('.review-result-open') as HTMLButtonElement).click();
+    (row.querySelector('.btn--ghost') as HTMLButtonElement).click();
+    expect(row.querySelector('form')).toBeNull();
+    expect(row.textContent).toContain('Sin resultado registrado');
+
+    row = main.querySelector('tbody tr') as HTMLElement;
+    (row.querySelector('.review-result-open') as HTMLButtonElement).click();
+    (row.querySelector('form') as HTMLFormElement).dispatchEvent(
+      new Event('submit', { cancelable: true }),
+    );
+    await flushUi();
+
+    expect(main.querySelector('#reviews-message')?.textContent).toBe(
+      'Escribe el resultado observado.',
+    );
+    // Cancel never called the API; only the later submit did.
+    expect(recordReviewResult).toHaveBeenCalledTimes(1);
   });
 });
