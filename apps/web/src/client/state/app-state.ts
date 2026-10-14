@@ -5,7 +5,14 @@ import { t } from '../../i18n/index.js';
 const STORAGE_KEY = 'atlas.activeWorkspace';
 
 export type AppRoute =
-  '/' | '/chat' | '/conocimiento' | '/memoria' | '/actividad' | '/marcas' | '/configuracion';
+  | '/'
+  | '/chat'
+  | '/conocimiento'
+  | '/memoria'
+  | '/actividad'
+  | '/revisiones'
+  | '/marcas'
+  | '/configuracion';
 
 export type ChatMessageKind = 'user' | 'assistant' | 'system' | 'error' | 'loading';
 
@@ -87,6 +94,7 @@ export function normalizeRoute(pathname: string): AppRoute {
   if (pathname === '/chat') return '/chat';
   if (pathname === '/conocimiento' || pathname === '/memoria') return '/conocimiento';
   if (pathname === '/actividad') return '/actividad';
+  if (pathname === '/revisiones') return '/revisiones';
   if (pathname === '/marcas') return '/marcas';
   if (pathname === '/configuracion') return '/configuracion';
   return '/';

@@ -18,6 +18,7 @@ import {
 import { renderActivity, refreshActivityView } from './pages/activity.js';
 import { renderBrands, refreshBrandsView } from './pages/brands.js';
 import { renderSettings } from './pages/settings.js';
+import { renderReviews, refreshReviewsView } from './pages/reviews.js';
 import {
   type AppRoute,
   getState,
@@ -57,6 +58,9 @@ function refreshCurrentRouteView(): void {
       break;
     case '/marcas':
       refreshBrandsView();
+      break;
+    case '/revisiones':
+      refreshReviewsView();
       break;
     case '/':
       refreshHomeView();
@@ -147,6 +151,9 @@ function renderCurrentRoute(): void {
     case '/marcas':
       renderBrands(shellElements.main);
       refreshBrandsView();
+      break;
+    case '/revisiones':
+      renderReviews(shellElements.main);
       break;
     case '/configuracion':
       renderSettings(shellElements.main);

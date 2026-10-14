@@ -171,6 +171,56 @@ const DECISIONS = Object.freeze([
         'Segunda excepcion en 4 meses para el mismo cliente. Sin contraprestacion clara. Resultado a 90 dias: el cliente volvio a pedir excepciones tres veces y el margen quedo en 5,8%, bajo el minimo de 8%. Precedente: record.decision.andina-2026-03.',
     },
   },
+  // Decisions WITHOUT a 90-day result, so "Revisiones" shows its three pending states during the
+  // demo week (2026-10-09 to 2026-10-23): overdue (review 2026-09-13), due soon (review
+  // 2026-10-23) and on track (review 2026-12-09). Fixed dates keep the script idempotent.
+  {
+    id: 'record.decision.agroexport-2026-06',
+    targetId: 'client.agroexport-costa-demo',
+    evidenceIds: ['record.evidence.politica-tarifas-v3'],
+    content: {
+      subjectType: 'discount_request',
+      clientLegalName: 'Agroexport Costa Demo S.A.',
+      requestedPercent: 9,
+      outcome: 'rejected',
+      decidedBy: 'Gerente Comercial',
+      decidedAt: '2026-06-15',
+      notes:
+        'DATO FICTICIO DE DEMOSTRACION. Pedia 9% para la temporada de exportacion sin renovacion activa. Se rechazo. Falta registrar el resultado a 90 dias.',
+    },
+  },
+  {
+    id: 'record.decision.pacifico-2026-07',
+    targetId: 'client.comercial-pacifico-demo',
+    evidenceIds: ['record.evidence.politica-tarifas-v3'],
+    content: {
+      subjectType: 'discount_request',
+      clientLegalName: 'Comercial del Pacifico Demo S.A.',
+      requestedPercent: 8,
+      outcome: 'approved',
+      approvedPercent: 6,
+      decidedBy: 'Gerente Comercial',
+      decidedAt: '2026-07-25',
+      notes:
+        'DATO FICTICIO DE DEMOSTRACION. Se aprobo 6% a cambio de ampliar el contrato a 12 meses. Revision a 90 dias pendiente.',
+    },
+  },
+  {
+    id: 'record.decision.agroexport-2026-09',
+    targetId: 'client.agroexport-costa-demo',
+    evidenceIds: ['record.evidence.politica-tarifas-v3'],
+    content: {
+      subjectType: 'discount_request',
+      clientLegalName: 'Agroexport Costa Demo S.A.',
+      requestedPercent: 7,
+      outcome: 'approved',
+      approvedPercent: 5,
+      decidedBy: 'Gerente Comercial',
+      decidedAt: '2026-09-10',
+      notes:
+        'DATO FICTICIO DE DEMOSTRACION. Se aprobo 5%, dentro del limite autonomo, por volumen de temporada. Revision a 90 dias pendiente.',
+    },
+  },
 ]);
 
 class UsageError extends Error {}

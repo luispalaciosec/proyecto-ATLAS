@@ -15,6 +15,8 @@ import {
 } from '@atlas/cli';
 
 import { ChatSourcesBuilder } from './lib/chat-sources/build-chat-sources.js';
+import { buildReviews } from './lib/reviews/build-reviews.js';
+import type { ReviewsResponseProduct } from './presentation/reviews.js';
 import type { ChatSourcesProduct } from './presentation/chat-sources.js';
 import {
   mapSessionHistoryToProduct,
@@ -234,6 +236,14 @@ export class SessionStore {
     }
 
     this.#historySources.set(persisted.workspace, sources);
+  }
+
+  /** Decisions of the workspace with their 90-day review status (read-only). */
+  async listReviews(workspaceKey: string | undefined, now: Date): Promise<ReviewsResponseProduct> {
+    const key = workspaceKey?.trim() || 'default';
+    const session = await this.getOrCreate(key);
+
+    return buildReviews(session.client, key, now);
   }
 
   /**

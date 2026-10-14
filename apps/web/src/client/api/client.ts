@@ -10,6 +10,7 @@ import type { KnowledgeDocumentsResponseProduct } from '../../presentation/map-k
 import type { KnowledgeFoldersResponseProduct } from '../../presentation/map-knowledge-folders.js';
 import { extractApiErrorMessage } from '../../lib/format-atlas-error.js';
 import type { KnowledgeUploadResponseProduct } from '../../presentation/map-knowledge-upload.js';
+import type { ReviewsResponseProduct } from '../../presentation/reviews.js';
 import type {
   LlmConnectionTestResult,
   LlmSettingsInput,
@@ -226,6 +227,18 @@ function activityQuery(
 
   const query = params.toString();
   return query.length > 0 ? `?${query}` : '';
+}
+
+export async function fetchReviews(slug: string): Promise<ReviewsResponseProduct> {
+  const query = slug === 'default' ? '' : `?workspace=${encodeURIComponent(slug)}`;
+  const response = await fetch(`/api/reviews${query}`);
+  const payload = (await response.json()) as ReviewsResponseProduct & { error?: string };
+
+  if (!response.ok) {
+    throw new Error(payload.error ?? 'Reviews request failed');
+  }
+
+  return payload;
 }
 
 export async function fetchActivity(

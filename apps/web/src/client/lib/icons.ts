@@ -1,6 +1,7 @@
 import {
   BookOpen,
   Building2,
+  CalendarClock,
   CircleCheck,
   createElement,
   FileText,
@@ -48,6 +49,7 @@ export const navIcons = {
   knowledge: BookOpen,
   brands: Building2,
   activity: TrendingUp,
+  reviews: CalendarClock,
   settings: Settings,
 } as const;
 

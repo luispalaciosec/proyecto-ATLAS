@@ -1,0 +1,217 @@
+import { execFileSync } from 'node:child_process';
+import { mkdtempSync, rmSync } from 'node:fs';
+import { createServer, type Server } from 'node:http';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import { fileURLToPath } from 'node:url';
+
+import { loadOrCreateBrandProfile, resolveWorkspacePaths } from '@atlas/cli';
+import { createAtlas } from '@atlas/sdk';
+import type { Express } from 'express';
+import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+
+import { buildReviews, reviewStatus } from '../src/lib/reviews/build-reviews.js';
+import type { ReviewsResponseProduct } from '../src/presentation/reviews.js';
+import { createWebServer } from '../src/server.js';
+import { SessionStore } from '../src/session-store.js';
+
+const SEED_SCRIPT = fileURLToPath(
+  new URL('../../../scripts/demo/seed-demo-torres.mjs', import.meta.url),
+);
+const BRAND = 'demo-torres';
+const DEMO_DAY = new Date('2026-10-13T15:00:00.000Z');
+
+async function withServer<T>(app: Express, run: (baseUrl: string) => Promise<T>): Promise<T> {
+  const server: Server = createServer(app);
+  await new Promise<void>((resolve) => server.listen(0, '127.0.0.1', resolve));
+  const address = server.address();
+  const port = typeof address === 'object' && address !== null ? address.port : 0;
+
+  try {
+    return await run(`http://127.0.0.1:${port}`);
+  } finally {
+    await new Promise<void>((resolve) => server.close(() => resolve()));
+  }
+}
+
+describe('reviewStatus', () => {
+  it.each([
+    [false, 15, 'on_track'],
+    [false, 14, 'due_soon'],
+    [false, 0, 'due_soon'],
+    [false, -1, 'overdue'],
+    [false, undefined, 'invalid_date'],
+    [true, -30, 'with_result'],
+    [true, undefined, 'with_result'],
+  ] as const)('hasResult=%s, days=%s → %s', (hasResult, days, expected) => {
+    expect(reviewStatus(hasResult, days)).toBe(expected);
+  });
+});
+
+describe('buildReviews', () => {
+  let root = '';
+
+  beforeEach(() => {
+    root = mkdtempSync(join(tmpdir(), 'atlas-reviews-'));
+  });
+
+  afterEach(() => {
+    rmSync(root, { recursive: true, force: true });
+  });
+
+  it('computes review dates, statuses and recorded results by id prefix or source label', async () => {
+    const atlas = createAtlas({ memory: { storageFilePath: join(root, 'memory.json') } });
+
+    await atlas.org.upsertEntity('Client', 'client.ficticio', {
+      legalName: 'Cliente Ficticio S.A.',
+      segment: 'VIP',
+      renewalActive: true,
+    });
+
+    const evidence = [
+      ['record.evidence.resultado-a', { content: 'Resultado ficticio A' }],
+      [
+        'record.evidence.medicion-b',
+        { content: 'Resultado ficticio B', sourceLabel: 'resultado-90-dias' },
+      ],
+      ['record.evidence.contexto-c', { content: 'Contexto ficticio C' }],
+    ] as const;
+
+    for (const [id, fields] of evidence) {
+      await atlas.org.storeEvidence(id, { sourceType: 'manual', recordedBy: 'Test', ...fields });
+    }
+
+    const decide = (id: string, decidedAt: string, evidenceIds: string[]) =>
+      atlas.org.recordDecision(
+        id,
+        {
+          subjectType: 'discount_request',
+          clientLegalName: 'Cliente Ficticio S.A.',
+          requestedPercent: 10,
+          outcome: 'approved',
+          approvedPercent: 6,
+          decidedBy: 'Gerente',
+          decidedAt,
+        },
+        'client.ficticio',
+        evidenceIds,
+      );
+
+    await decide('record.decision.con-prefijo', '2026-01-10', ['record.evidence.resultado-a']);
+    await decide('record.decision.con-etiqueta', '2026-01-11', ['record.evidence.medicion-b']);
+    await decide('record.decision.limite-14', '2026-07-29', ['record.evidence.contexto-c']); // review 2026-10-27
+    await decide('record.decision.limite-15', '2026-07-30', []); // review 2026-10-28
+    await decide('record.decision.ayer', '2026-07-14', []); // review 2026-10-12
+    await decide('record.decision.fecha-rara', '13/07/2026', []);
+    await decide('record.decision.fecha-imposible', '2026-02-31', []);
+
+    const result = await buildReviews(atlas, 'default', DEMO_DAY);
+    const byId = Object.fromEntries(result.items.map((item) => [item.decisionId, item]));
+
+    expect(result.today).toBe('2026-10-13');
+    expect(byId['record.decision.con-prefijo']).toMatchObject({
+      status: 'with_result',
+      reviewDate: '2026-04-10',
+      results: [{ id: 'record.evidence.resultado-a', label: 'Resultado ficticio A' }],
+    });
+    expect(byId['record.decision.con-etiqueta']).toMatchObject({
+      status: 'with_result',
+      results: [{ id: 'record.evidence.medicion-b', label: 'resultado-90-dias' }],
+    });
+    expect(byId['record.decision.limite-14']).toMatchObject({
+      status: 'due_soon',
+      reviewDate: '2026-10-27',
+      daysUntilReview: 14,
+      results: [],
+    });
+    expect(byId['record.decision.limite-15']).toMatchObject({
+      status: 'on_track',
+      daysUntilReview: 15,
+    });
+    expect(byId['record.decision.ayer']).toMatchObject({ status: 'overdue', daysUntilReview: -1 });
+    expect(byId['record.decision.fecha-rara']?.status).toBe('invalid_date');
+    expect(byId['record.decision.fecha-rara']?.reviewDate).toBeUndefined();
+    expect(byId['record.decision.fecha-imposible']?.status).toBe('invalid_date');
+
+    expect(result.items.map((item) => item.status)).toEqual([
+      'overdue',
+      'due_soon',
+      'on_track',
+      'invalid_date',
+      'invalid_date',
+      'with_result',
+      'with_result',
+    ]);
+    expect(result.counts).toEqual({
+      overdue: 1,
+      due_soon: 1,
+      on_track: 1,
+      invalid_date: 2,
+      with_result: 2,
+    });
+  });
+});
+
+describe('GET /api/reviews on the demo brand', () => {
+  const savedCwd = process.cwd();
+  const savedRoot = process.env.ATLAS_WORKSPACES_ROOT;
+  let root = '';
+
+  beforeEach(() => {
+    root = mkdtempSync(join(tmpdir(), 'atlas-reviews-api-'));
+    process.chdir(root);
+    process.env.ATLAS_WORKSPACES_ROOT = join(root, '.atlas', 'workspaces');
+    loadOrCreateBrandProfile(
+      resolveWorkspacePaths(BRAND, process.env.ATLAS_WORKSPACES_ROOT),
+      'Demo Torres',
+    );
+  });
+
+  afterEach(() => {
+    process.chdir(savedCwd);
+    if (savedRoot === undefined) {
+      delete process.env.ATLAS_WORKSPACES_ROOT;
+    } else {
+      process.env.ATLAS_WORKSPACES_ROOT = savedRoot;
+    }
+    rmSync(root, { recursive: true, force: true });
+  });
+
+  it('shows the four states for the seeded demo data during the demo week', async () => {
+    execFileSync(process.execPath, [SEED_SCRIPT, '--brand', BRAND], {
+      cwd: root,
+      env: { ...process.env, ATLAS_WEB_PORT: '1' },
+    });
+
+    const app = createWebServer(new SessionStore(), { now: () => DEMO_DAY });
+
+    await withServer(app, async (baseUrl) => {
+      const response = await fetch(`${baseUrl}/api/reviews?workspace=${BRAND}`);
+      const data = (await response.json()) as ReviewsResponseProduct;
+      const statusOf = Object.fromEntries(data.items.map((item) => [item.decisionId, item.status]));
+
+      expect(response.status).toBe(200);
+      expect(data.counts).toEqual({
+        overdue: 1,
+        due_soon: 1,
+        on_track: 1,
+        invalid_date: 0,
+        with_result: 3,
+      });
+      expect(statusOf).toEqual({
+        'record.decision.agroexport-2026-06': 'overdue',
+        'record.decision.pacifico-2026-07': 'due_soon',
+        'record.decision.agroexport-2026-09': 'on_track',
+        'record.decision.andina-2026-03': 'with_result',
+        'record.decision.pacifico-2026-05': 'with_result',
+        'record.decision.andina-2026-07': 'with_result',
+      });
+      expect(
+        data.items.find((item) => item.decisionId === 'record.decision.pacifico-2026-07'),
+      ).toMatchObject({
+        reviewDate: '2026-10-23',
+        daysUntilReview: 10,
+      });
+    });
+  });
+});

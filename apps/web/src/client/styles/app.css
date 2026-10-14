@@ -2732,3 +2732,71 @@
   font-size: 0.8rem;
   color: var(--color-text-muted);
 }
+
+/* Revisiones */
+.reviews-summary {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+  margin-bottom: var(--space-4);
+}
+
+.review-status {
+  display: inline-block;
+  padding: var(--space-1) var(--space-2);
+  border-radius: var(--radius-md);
+  border: 1px solid var(--color-border);
+  font-size: 0.85rem;
+  font-weight: 600;
+  white-space: nowrap;
+}
+
+.review-status--overdue {
+  border-color: color-mix(in srgb, var(--color-error) 45%, var(--color-border));
+  background: color-mix(in srgb, var(--color-error) 10%, var(--color-surface));
+}
+
+.review-status--due_soon {
+  border-color: color-mix(in srgb, var(--color-warning) 45%, var(--color-border));
+  background: color-mix(in srgb, var(--color-warning) 12%, var(--color-surface));
+}
+
+.review-status--with_result {
+  border-color: color-mix(in srgb, var(--color-success) 45%, var(--color-border));
+  background: color-mix(in srgb, var(--color-success) 10%, var(--color-surface));
+}
+
+.reviews-table__scroller {
+  overflow-x: auto;
+}
+
+.reviews-table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 0.92rem;
+}
+
+.reviews-table th,
+.reviews-table td {
+  text-align: left;
+  vertical-align: top;
+  padding: var(--space-2) var(--space-3);
+  border-bottom: 1px solid var(--color-border);
+}
+
+.reviews-table td span,
+.reviews-table td code {
+  display: block;
+}
+
+.reviews-table__relative,
+.reviews-table__muted,
+.reviews-table__id {
+  color: var(--color-text-muted);
+  font-size: 0.82rem;
+}
+
+.reviews-table__results {
+  margin: 0;
+  padding-left: var(--space-4);
+}

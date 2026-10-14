@@ -132,6 +132,8 @@ export interface WebServerOptions {
   readonly llmSettingsFilePath?: string;
   /** Used only by "Probar conexión"; injected in tests. */
   readonly fetchImpl?: typeof fetch;
+  /** Clock for date-based views (Revisiones); injected in tests. */
+  readonly now?: () => Date;
 }
 
 /**
@@ -228,6 +230,17 @@ export function createWebServer(
       });
 
       response.json(payload);
+    } catch (error) {
+      next(error);
+    }
+  });
+
+  app.get('/api/reviews', async (request, response, next) => {
+    try {
+      const workspace = resolveWorkspaceParam(request.query.workspace);
+      const now = options.now?.() ?? new Date();
+
+      response.json(await sessionStore.listReviews(workspace, now));
     } catch (error) {
       next(error);
     }

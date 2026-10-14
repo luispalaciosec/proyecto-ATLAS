@@ -131,9 +131,9 @@ describe('demo:seed (Demo Torres)', () => {
 
     expect(report.code).toBe(0);
     expect(report.entities).toEqual({ created: 5, updated: 0, existing: 0 });
-    expect(report.links).toEqual({ created: 14, updated: 0, existing: 0 });
+    expect(report.links).toEqual({ created: 20, updated: 0, existing: 0 });
     expect(report.evidence).toEqual({ created: 5, updated: 0, existing: 0 });
-    expect(report.decisions).toEqual({ created: 3, updated: 0, existing: 0 });
+    expect(report.decisions).toEqual({ created: 6, updated: 0, existing: 0 });
     expect(report.conflicts).toEqual([]);
     expect(report.checks.every((check) => check.ok)).toBe(true);
 
@@ -164,9 +164,9 @@ describe('demo:seed (Demo Torres)', () => {
 
     expect(second.code).toBe(0);
     expect(second.entities).toEqual({ created: 0, updated: 0, existing: 5 });
-    expect(second.links).toEqual({ created: 0, updated: 0, existing: 14 });
+    expect(second.links).toEqual({ created: 0, updated: 0, existing: 20 });
     expect(second.evidence).toEqual({ created: 0, updated: 0, existing: 5 });
-    expect(second.decisions).toEqual({ created: 0, updated: 0, existing: 3 });
+    expect(second.decisions).toEqual({ created: 0, updated: 0, existing: 6 });
     expect(countStoredRecords()).toBe(recordsAfterFirstRun);
     expect(readdirSync(join(workspacesRoot, BRAND)).some((name) => name.includes('.bak-'))).toBe(
       false,
@@ -210,7 +210,7 @@ describe('demo:seed (Demo Torres)', () => {
     const dryRun = await runSeedJson(['--dry-run']);
 
     expect(dryRun.code).toBe(0);
-    expect(dryRun.decisions.created).toBe(3);
+    expect(dryRun.decisions.created).toBe(6);
     expect(existsSync(memoryFilePath())).toBe(false);
 
     const verify = await runSeed(['--verify']);

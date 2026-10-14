@@ -15,6 +15,7 @@ const NAV_ITEMS: Array<{ route: AppRoute; labelKey: string; icon: NavIconKey }> 
   { route: '/chat', labelKey: 'nav.chat', icon: 'chat' },
   { route: '/conocimiento', labelKey: 'nav.knowledge', icon: 'knowledge' },
   { route: '/actividad', labelKey: 'nav.activity', icon: 'activity' },
+  { route: '/revisiones', labelKey: 'nav.reviews', icon: 'reviews' },
   { route: '/marcas', labelKey: 'nav.brands', icon: 'brands' },
   { route: '/configuracion', labelKey: 'nav.settings', icon: 'settings' },
 ];

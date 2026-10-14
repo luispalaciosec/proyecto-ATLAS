@@ -6,6 +6,13 @@ import type {
   ChatSourceProduct,
   ChatSourcesProduct,
 } from '../../presentation/chat-sources.js';
+import {
+  readNumberField,
+  readStringField,
+  recordEntityId,
+  recordText,
+  type StoredRecord,
+} from '../org-records/read-record.js';
 
 /**
  * Builds the "Fuentes" of one chat turn from data the web already has:
@@ -16,13 +23,6 @@ import type {
  * turn by reading the same records with the same arguments (public atlas.org API, read-only).
  * Everything here is best effort: a failure drops that source, never the chat answer.
  */
-
-interface StoredRecord {
-  readonly id: string;
-  readonly type: string;
-  readonly content: unknown;
-  readonly metadata: Readonly<Record<string, unknown>>;
-}
 
 /** Label written in front of every uploaded fragment (see knowledge-upload/chunk-label.ts). */
 const DOCUMENT_LABEL = /^\[Documento: (.+?) · fragmento (\d+)\/(\d+)\]/;
@@ -38,43 +38,6 @@ const KIND_BY_RECORD_TYPE: Readonly<Record<string, ChatSourceKind>> = Object.fre
   Decision: 'decision',
   Evidence: 'evidence',
 });
-
-function recordText(record: StoredRecord): string {
-  if (typeof record.content === 'string') {
-    return record.content;
-  }
-
-  const text = (record.content as { text?: unknown } | null)?.text;
-
-  return typeof text === 'string' ? text : JSON.stringify(record.content ?? '');
-}
-
-function recordEntityId(record: StoredRecord): string {
-  const value = record.metadata.entityId;
-
-  return typeof value === 'string' && value.trim().length > 0 ? value.trim() : record.id;
-}
-
-/** Reads a string field from (possibly truncated) serialized JSON. */
-function readStringField(text: string, name: string): string | undefined {
-  const match = new RegExp(`"${name}":"((?:[^"\\\\]|\\\\.)*)"`).exec(text);
-
-  if (match?.[1] === undefined) {
-    return undefined;
-  }
-
-  try {
-    return JSON.parse(`"${match[1]}"`) as string;
-  } catch {
-    return match[1];
-  }
-}
-
-function readNumberField(text: string, name: string): number | undefined {
-  const match = new RegExp(`"${name}":(-?\\d+(?:\\.\\d+)?)`).exec(text);
-
-  return match?.[1] !== undefined ? Number.parseFloat(match[1]) : undefined;
-}
 
 function shorten(text: string, max = 60): string {
   const trimmed = text.replace(/\s+/g, ' ').trim();
