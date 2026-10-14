@@ -25,6 +25,7 @@ import { createFileTypeIcon, createUploadIdleIcon, createUploadSuccessIcon } fro
 import { t } from '../../i18n/index.js';
 import {
   createKnowledgeFolder,
+  deleteKnowledgeDocument,
   fetchKnowledgeDocuments,
   searchKnowledge,
   uploadKnowledgeDocument,
@@ -92,6 +93,158 @@ let libraryState: KnowledgeLibraryState = {
 
 export function bindKnowledgeDialogRoot(root: HTMLElement): void {
   dialogRootRef = root;
+}
+
+let unmountConfirmDialog: (() => void) | undefined;
+
+/**
+ * Generic confirmation for destructive library actions. Without a dialog root it resolves to
+ * false: nothing is deleted without an explicit confirmation.
+ */
+function confirmLibraryAction(options: {
+  readonly title: string;
+  readonly body: string;
+  readonly confirmLabel: string;
+}): Promise<boolean> {
+  const root = dialogRootRef;
+
+  if (root === undefined) {
+    return Promise.resolve(false);
+  }
+
+  return new Promise((resolve) => {
+    const restoreFocus =
+      document.activeElement instanceof HTMLElement ? document.activeElement : null;
+    const backdrop = document.createElement('div');
+    backdrop.className = 'dialog-backdrop';
+
+    const dialog = document.createElement('div');
+    dialog.className = 'dialog';
+    dialog.setAttribute('role', 'alertdialog');
+    dialog.setAttribute('aria-modal', 'true');
+    dialog.setAttribute('aria-labelledby', 'knowledge-confirm-dialog-title');
+
+    const header = document.createElement('header');
+    header.className = 'dialog__header';
+    const title = document.createElement('h2');
+    title.id = 'knowledge-confirm-dialog-title';
+    title.className = 'dialog__title';
+    title.textContent = options.title;
+    const body = document.createElement('p');
+    body.className = 'dialog__subtitle';
+    body.textContent = options.body;
+    header.append(title, body);
+
+    const actions = document.createElement('div');
+    actions.className = 'dialog__actions';
+    const cancel = document.createElement('button');
+    cancel.type = 'button';
+    cancel.className = 'btn btn--ghost';
+    cancel.id = 'knowledge-confirm-cancel';
+    cancel.textContent = t('common.cancel');
+    const confirm = document.createElement('button');
+    confirm.type = 'button';
+    confirm.className = 'btn btn--primary btn--danger';
+    confirm.id = 'knowledge-confirm-accept';
+    confirm.textContent = options.confirmLabel;
+    actions.append(cancel, confirm);
+
+    dialog.append(header, actions);
+    backdrop.append(dialog);
+
+    const finish = (accepted: boolean): void => {
+      unmountConfirmDialog?.();
+      unmountConfirmDialog = undefined;
+      root.replaceChildren();
+      restoreFocus?.focus();
+      resolve(accepted);
+    };
+
+    cancel.addEventListener('click', () => finish(false));
+    confirm.addEventListener('click', () => finish(true));
+
+    unmountConfirmDialog = mountDialogRoot(root, backdrop, {
+      restoreFocusTo: restoreFocus,
+      inertTarget: getShellBodyElement(root.parentElement ?? root),
+      initialFocus: cancel,
+      onBackdropClick: () => finish(false),
+      onEscape: () => finish(false),
+    });
+  });
+}
+
+async function deleteLibraryDocument(entry: KnowledgeDocumentProduct): Promise<void> {
+  const confirmed = await confirmLibraryAction({
+    title: t('knowledge.deleteDialogTitle', { fileName: entry.fileName }),
+    body: t('knowledge.deleteDialogBody', { chunks: entry.chunks }),
+    confirmLabel: t('knowledge.deleteConfirm'),
+  });
+
+  if (!confirmed) {
+    return;
+  }
+
+  patchState({ statusText: t('knowledge.deleting') });
+
+  try {
+    await deleteKnowledgeDocument(getState().activeWorkspace, entry.documentId);
+    patchState({ statusText: t('knowledge.deleteDone', { fileName: entry.fileName }) });
+  } catch (error) {
+    patchState({
+      statusText:
+        error instanceof Error && error.message.length > 0
+          ? error.message
+          : t('knowledge.deleteError', { fileName: entry.fileName }),
+    });
+  }
+
+  await loadKnowledgeLibrary();
+}
+
+/** Uploads the new file first and deletes the old document only if the upload succeeded. */
+async function replaceLibraryDocument(entry: KnowledgeDocumentProduct, file: File): Promise<void> {
+  const confirmed = await confirmLibraryAction({
+    title: t('knowledge.replaceDialogTitle', { oldFileName: entry.fileName }),
+    body: t('knowledge.replaceDialogBody', {
+      newFileName: file.name,
+      folder: entry.folder,
+      chunks: entry.chunks,
+    }),
+    confirmLabel: t('knowledge.replaceConfirm'),
+  });
+
+  if (!confirmed) {
+    return;
+  }
+
+  const workspace = getState().activeWorkspace;
+  patchState({ statusText: t('knowledge.replacing') });
+
+  try {
+    await uploadKnowledgeDocument(workspace, file, undefined, entry.folder);
+  } catch {
+    patchState({ statusText: t('knowledge.replaceUploadError', { fileName: file.name }) });
+    return;
+  }
+
+  try {
+    await deleteKnowledgeDocument(workspace, entry.documentId);
+    patchState({
+      statusText: t('knowledge.replaceDone', {
+        oldFileName: entry.fileName,
+        newFileName: file.name,
+      }),
+    });
+  } catch {
+    patchState({
+      statusText: t('knowledge.replaceDeleteError', {
+        oldFileName: entry.fileName,
+        newFileName: file.name,
+      }),
+    });
+  }
+
+  await loadKnowledgeLibrary();
 }
 
 function closeDuplicateUploadDialog(): void {
@@ -874,7 +1027,34 @@ function renderLibraryDocumentCard(entry: KnowledgeDocumentProduct): HTMLElement
     setRoute('/chat');
   });
 
-  actions.append(searchButton, chatButton);
+  const replaceInput = document.createElement('input');
+  replaceInput.type = 'file';
+  replaceInput.hidden = true;
+  replaceInput.className = 'knowledge-doc-card__replace-input';
+  replaceInput.addEventListener('change', () => {
+    const file = replaceInput.files?.[0];
+    replaceInput.value = '';
+
+    if (file !== undefined) {
+      void replaceLibraryDocument(entry, file);
+    }
+  });
+
+  const replaceButton = document.createElement('button');
+  replaceButton.type = 'button';
+  replaceButton.className = 'btn btn--ghost knowledge-doc-card__replace';
+  replaceButton.textContent = t('knowledge.replaceAction');
+  replaceButton.addEventListener('click', () => replaceInput.click());
+
+  const deleteButton = document.createElement('button');
+  deleteButton.type = 'button';
+  deleteButton.className = 'btn btn--ghost knowledge-doc-card__delete';
+  deleteButton.textContent = t('knowledge.deleteAction');
+  deleteButton.addEventListener('click', () => {
+    void deleteLibraryDocument(entry);
+  });
+
+  actions.append(searchButton, chatButton, replaceButton, deleteButton, replaceInput);
   card.append(iconWrap, body, actions);
   return card;
 }

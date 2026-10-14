@@ -318,6 +318,27 @@ export const es = {
     uploadDuplicateNoticeBody:
       'Esto parece actualizar un conocimiento ya existente: {existingFileName} (ya había {chunks} fragmento(s) subidos). El archivo nuevo se agregará como conocimiento adicional — el chat priorizará lo más reciente automáticamente, pero ambas versiones quedan guardadas.',
     uploadDuplicateNoticeDismiss: 'Entendido',
+    deleteAction: 'Eliminar',
+    replaceAction: 'Reemplazar',
+    deleteDialogTitle: '¿Eliminar «{fileName}»?',
+    deleteDialogBody:
+      'Se borrarán sus {chunks} fragmento(s) de este equipo y el asistente dejará de usarlo. No se puede deshacer.',
+    deleteConfirm: 'Eliminar documento',
+    deleting: 'Eliminando…',
+    deleteDone: '«{fileName}» se eliminó de Conocimiento.',
+    deleteError: 'No pudimos eliminar «{fileName}».',
+    deleteErrorInvalid: 'El documento indicado no es válido.',
+    deleteErrorNotFound: 'Ese documento ya no está en Conocimiento.',
+    replaceDialogTitle: '¿Reemplazar «{oldFileName}»?',
+    replaceDialogBody:
+      'Se subirá «{newFileName}» en la carpeta {folder} y, solo si la subida termina bien, se eliminará el documento anterior ({chunks} fragmento(s)). No se puede deshacer.',
+    replaceConfirm: 'Reemplazar documento',
+    replacing: 'Reemplazando…',
+    replaceDone: '«{oldFileName}» se reemplazó por «{newFileName}».',
+    replaceUploadError:
+      'No pudimos subir «{fileName}». El documento anterior se conserva sin cambios.',
+    replaceDeleteError:
+      'Se subió «{newFileName}», pero no pudimos eliminar «{oldFileName}». Elimínalo manualmente para evitar duplicados.',
     examplesTitle: 'Prueba con:',
     example1: 'Clientes VIP',
     example2: 'Pedidos de Ana García',

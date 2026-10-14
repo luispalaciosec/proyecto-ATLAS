@@ -181,6 +181,29 @@ export async function createKnowledgeFolder(
   return payload;
 }
 
+export async function deleteKnowledgeDocument(
+  slug: string,
+  documentId: string,
+): Promise<{ documentId: string; fileName: string; deleted: number }> {
+  const query = slug === 'default' ? '' : `?workspace=${encodeURIComponent(slug)}`;
+  const response = await fetch(
+    `/api/knowledge/documents/${encodeURIComponent(documentId)}${query}`,
+    { method: 'DELETE' },
+  );
+  const payload = (await response.json()) as {
+    documentId: string;
+    fileName: string;
+    deleted: number;
+    error?: string;
+  };
+
+  if (!response.ok) {
+    throw new Error(payload.error ?? 'Delete document request failed');
+  }
+
+  return payload;
+}
+
 export async function fetchKnowledgeDocuments(
   slug: string,
   folder?: string,

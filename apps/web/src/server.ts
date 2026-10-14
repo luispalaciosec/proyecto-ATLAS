@@ -359,6 +359,23 @@ export function createWebServer(
     }
   });
 
+  app.delete('/api/knowledge/documents/:documentId', async (request, response, next) => {
+    try {
+      const payload = await sessionStore.deleteKnowledgeDocument(
+        resolveWorkspaceParam(request.query.workspace),
+        String(request.params.documentId ?? ''),
+      );
+
+      response.json(payload);
+    } catch (error) {
+      if (handleKnowledgeUploadError(error, response, next)) {
+        return;
+      }
+
+      next(error);
+    }
+  });
+
   app.post('/api/knowledge/folders', async (request, response, next) => {
     try {
       const name = typeof request.body?.name === 'string' ? request.body.name : '';

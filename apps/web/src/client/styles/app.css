@@ -3002,3 +3002,13 @@
   text-decoration: underline;
   font: inherit;
 }
+
+.btn--danger {
+  background: var(--color-error);
+  border-color: var(--color-error);
+  color: #fff;
+}
+
+.knowledge-doc-card__delete {
+  color: var(--color-error);
+}

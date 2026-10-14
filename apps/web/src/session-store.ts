@@ -14,6 +14,7 @@ import {
   type WorkspacePaths,
 } from '@atlas/cli';
 
+import { t } from './i18n/index.js';
 import { ChatSourcesBuilder } from './lib/chat-sources/build-chat-sources.js';
 import { buildReviews } from './lib/reviews/build-reviews.js';
 import { buildClientDetail, buildClients } from './lib/clients/build-clients.js';
@@ -680,6 +681,52 @@ export class SessionStore {
     return Object.freeze({
       ...mapped,
       folders,
+    });
+  }
+
+  /**
+   * Permanently deletes an uploaded document: its fragments and its KnowledgeObject record.
+   * Uses the memory engine's own delete (public via memory.getEngine()), which also removes
+   * the records from the search index, so the assistant no longer retrieves them.
+   */
+  async deleteKnowledgeDocument(
+    workspaceKey: string | undefined,
+    documentId: string,
+  ): Promise<{ readonly documentId: string; readonly fileName: string; readonly deleted: number }> {
+    const id = documentId.trim();
+
+    if (id.length === 0) {
+      throw new KnowledgeUploadError(400, t('knowledge.deleteErrorInvalid'));
+    }
+
+    const session = await this.getOrCreate(workspaceKey);
+    const { records } = await session.client.memory.listRecords();
+    const targets = records.filter(
+      (record) => record.metadata.source === 'upload' && record.metadata.documentId === id,
+    );
+
+    if (targets.length === 0) {
+      throw new KnowledgeUploadError(404, t('knowledge.deleteErrorNotFound'));
+    }
+
+    const engine = session.client.memory.getEngine();
+
+    // Sequential: the memory engine rejects concurrent operations.
+    for (const record of targets) {
+      const result = await engine.delete(record);
+
+      if (!result.ok) {
+        throw new Error(result.error.message);
+      }
+    }
+
+    const fileName = targets.find((record) => typeof record.metadata.fileName === 'string')
+      ?.metadata.fileName;
+
+    return Object.freeze({
+      documentId: id,
+      fileName: typeof fileName === 'string' ? fileName : id,
+      deleted: targets.length,
     });
   }
 
