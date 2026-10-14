@@ -112,6 +112,12 @@ export const es = {
       'Escribe en lenguaje natural. ATLAS consultará tu conocimiento cuando haga falta.',
   },
   chat: {
+    newConversation: 'Nueva conversación',
+    newConversationBody:
+      'La conversación actual se archivará en este equipo y empezarás una nueva. El conocimiento, las decisiones y la actividad de la marca no cambian.',
+    newConversationConfirm: 'Empezar nueva conversación',
+    newConversationDone: 'Nueva conversación iniciada. La anterior quedó archivada.',
+    newConversationError: 'No pudimos iniciar una nueva conversación.',
     title: 'Conversación',
     emptyTitle: 'Empieza una conversación con ATLAS',
     emptyBody:

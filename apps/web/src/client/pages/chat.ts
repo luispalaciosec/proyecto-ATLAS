@@ -9,7 +9,12 @@ import { createSendIcon, createSendSpinner } from '../lib/icons.js';
 import { t } from '../../i18n/index.js';
 import { formatCorrectionStatus, formatUserError } from '../../presentation/format-error.js';
 import { mapChatResponse } from '../../presentation/map-chat-response.js';
-import { fetchHistory, sendChatMessage, sendCorrection } from '../api/client.js';
+import {
+  fetchHistory,
+  sendChatMessage,
+  sendCorrection,
+  startNewConversation,
+} from '../api/client.js';
 import { deriveRecentConversationTitle, mapHistoryMessagesToUi } from '../lib/history.js';
 import { renderMarkdown } from '../lib/markdown.js';
 import {
@@ -48,7 +53,17 @@ export function renderChat(main: HTMLElement): void {
       <header class="page__header">
         <h1 class="page__title">${t('chat.title')}</h1>
         <p class="page__subtitle">${contextLine}</p>
+        <div class="actions-row">
+          <button type="button" class="btn btn--secondary" id="chat-new-conversation">${t('chat.newConversation')}</button>
+        </div>
       </header>
+      <section class="new-conversation-panel" id="new-conversation-panel" hidden aria-live="polite">
+        <p class="card__body">${t('chat.newConversationBody')}</p>
+        <div class="actions-row">
+          <button type="button" class="btn btn--ghost" id="new-conversation-cancel">${t('common.cancel')}</button>
+          <button type="button" class="btn btn--primary" id="new-conversation-confirm">${t('chat.newConversationConfirm')}</button>
+        </div>
+      </section>
       <div class="banner">${t('workspace.isolationBanner', { name: workspaceName })}</div>
       <div id="chat-thread" class="chat-thread" aria-busy="false"></div>
       <section class="correction-panel" id="correction-panel" hidden aria-labelledby="correction-panel-title">
@@ -181,6 +196,41 @@ function bindChatEvents(main: HTMLElement): void {
 
     await submitChatMessage(message);
     input.value = '';
+  });
+
+  const newConversationPanel = main.querySelector('#new-conversation-panel') as HTMLElement;
+
+  main.querySelector('#chat-new-conversation')?.addEventListener('click', () => {
+    newConversationPanel.hidden = false;
+    (main.querySelector('#new-conversation-cancel') as HTMLButtonElement | null)?.focus();
+  });
+
+  main.querySelector('#new-conversation-cancel')?.addEventListener('click', () => {
+    newConversationPanel.hidden = true;
+  });
+
+  main.querySelector('#new-conversation-confirm')?.addEventListener('click', async () => {
+    if (getState().chatLoading) {
+      return;
+    }
+
+    const workspace = getState().activeWorkspace;
+
+    try {
+      await startNewConversation(workspace);
+      lastCorrectableMessageId = undefined;
+      patchState({
+        chatMessages: [],
+        canCorrect: false,
+        lastFailedGoal: undefined,
+        chatHistoryLoadedFor: workspace,
+        statusText: t('chat.newConversationDone'),
+      });
+      newConversationPanel.hidden = true;
+      paintMessages();
+    } catch {
+      patchState({ statusText: t('chat.newConversationError') });
+    }
   });
 
   main.querySelector('#correction-cancel')?.addEventListener('click', () => {

@@ -249,6 +249,16 @@ export function createWebServer(
     }
   });
 
+  app.post('/api/conversation/new', (request, response, next) => {
+    try {
+      const workspace = resolveWorkspaceParam((request.body ?? {}).workspace);
+
+      response.status(201).json(sessionStore.startNewConversation(workspace));
+    } catch (error) {
+      next(error);
+    }
+  });
+
   app.get('/api/decisions/export', async (request, response, next) => {
     try {
       const now = options.now?.() ?? new Date();

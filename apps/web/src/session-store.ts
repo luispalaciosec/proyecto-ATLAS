@@ -1,4 +1,5 @@
-import { writeFileSync } from 'node:fs';
+import { existsSync, renameSync, writeFileSync } from 'node:fs';
+import { join } from 'node:path';
 
 import {
   AtlasService,
@@ -84,7 +85,10 @@ import {
 } from './lib/web-persistence/activity-store.js';
 import { deriveGovernanceActivityEvents } from './lib/web-persistence/governance-activity.js';
 import type { UiHistoryMessage } from './lib/web-persistence/types.js';
-import { resolveWebWorkspacesRoot } from './lib/web-persistence/workspace-storage-paths.js';
+import {
+  resolveConversationFilePath,
+  resolveWebWorkspacesRoot,
+} from './lib/web-persistence/workspace-storage-paths.js';
 import {
   BrandDuplicateError,
   BrandReservedError,
@@ -244,6 +248,41 @@ export class SessionStore {
     }
 
     this.#historySources.set(persisted.workspace, sources);
+  }
+
+  /**
+   * Starts a new, empty conversation for the workspace. The current conversation file is
+   * ARCHIVED next to it (conversation.archive-<timestamp>.json), never deleted. Knowledge,
+   * organizational records and the activity log are not touched.
+   */
+  startNewConversation(workspaceKey: string | undefined): {
+    readonly conversationId: string;
+    readonly archivedAs?: string;
+  } {
+    const key = workspaceKey?.trim() || 'default';
+    this.#bootstrapWorkspace(key);
+
+    const filePath = resolveConversationFilePath(key);
+    let archivedAs: string | undefined;
+
+    if (existsSync(filePath)) {
+      const stamp = new Date().toISOString().replace(/[:.]/g, '-');
+      archivedAs = `conversation.archive-${stamp}.json`;
+      renameSync(filePath, join(filePath, '..', archivedAs));
+    }
+
+    this.#sessions.delete(key);
+    this.#deterministicHistory.delete(key);
+    this.#historyTimestamps.delete(key);
+    this.#historySources.delete(key);
+
+    const meta = createInitialConversationMetadata(key);
+    this.#conversationMeta.set(key, meta);
+
+    return Object.freeze({
+      conversationId: meta.conversationId,
+      ...(archivedAs !== undefined ? { archivedAs } : {}),
+    });
   }
 
   /** CSV of every decision with review status and cited evidence (read-only). */

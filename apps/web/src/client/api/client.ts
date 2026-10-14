@@ -458,6 +458,27 @@ export async function sendChatMessage(slug: string, goal: string): Promise<ChatA
   return payload;
 }
 
+export async function startNewConversation(
+  slug: string,
+): Promise<{ conversationId: string; archivedAs?: string }> {
+  const response = await fetch('/api/conversation/new', {
+    method: 'POST',
+    headers: { 'content-type': 'application/json' },
+    body: JSON.stringify(workspaceBody(slug)),
+  });
+  const payload = (await response.json()) as {
+    conversationId: string;
+    archivedAs?: string;
+    error?: string;
+  };
+
+  if (!response.ok) {
+    throw new Error(payload.error ?? 'New conversation request failed');
+  }
+
+  return payload;
+}
+
 export async function sendCorrection(
   slug: string,
   correction: string,
