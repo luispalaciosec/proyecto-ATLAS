@@ -9,6 +9,7 @@ export function mapHistoryMessagesToUi(
     kind: message.role === 'user' ? 'user' : 'assistant',
     text: message.content,
     markdown: message.role === 'assistant',
+    ...(message.sources !== undefined ? { sources: message.sources } : {}),
   }));
 }
 

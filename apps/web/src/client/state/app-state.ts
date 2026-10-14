@@ -1,3 +1,4 @@
+import type { ChatSourcesProduct } from '../../presentation/chat-sources.js';
 import type { BrandProduct } from '../../presentation/map-brand.js';
 import { t } from '../../i18n/index.js';
 
@@ -28,6 +29,7 @@ export interface UiChatMessage {
   readonly technicalDetails?: string;
   readonly reasoningSteps?: readonly UiChatReasoningStep[];
   readonly metrics?: UiChatMetrics;
+  readonly sources?: ChatSourcesProduct;
 }
 
 export interface AppState {

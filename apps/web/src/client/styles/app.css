@@ -2672,3 +2672,63 @@
   color: var(--color-text-secondary);
   line-height: var(--leading-relaxed);
 }
+
+/* Fuentes bajo cada respuesta */
+.message-sources {
+  margin-top: var(--space-3);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-md);
+  padding: var(--space-2) var(--space-3);
+  font-size: 0.9rem;
+  color: var(--color-text-secondary);
+}
+
+.message-sources__summary {
+  cursor: pointer;
+  font-weight: 600;
+}
+
+.message-sources__group + .message-sources__group {
+  margin-top: var(--space-3);
+}
+
+.message-sources__group-title {
+  margin: var(--space-3) 0 var(--space-1);
+  font-size: 0.85rem;
+  color: var(--color-text);
+}
+
+.message-sources__note {
+  margin: 0 0 var(--space-2);
+  color: var(--color-text-muted);
+}
+
+.message-sources__list {
+  margin: 0;
+  padding-left: var(--space-4);
+}
+
+.message-sources__item {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+  align-items: baseline;
+  overflow-wrap: anywhere;
+}
+
+.message-sources__kind {
+  font-weight: 600;
+}
+
+.message-sources__label {
+  color: var(--color-text);
+}
+
+.message-sources__written {
+  color: var(--color-success);
+}
+
+.message-sources__id {
+  font-size: 0.8rem;
+  color: var(--color-text-muted);
+}

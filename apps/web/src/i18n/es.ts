@@ -373,6 +373,26 @@ export const es = {
     libraryFoldersHint:
       'Las carpetas vacías también aparecen aquí. Selecciona una al subir documentos.',
   },
+  sources: {
+    title: 'Fuentes ({count})',
+    toolsTitle: 'Consultado por las herramientas',
+    contextTitle: 'Disponible en el contexto automático',
+    contextNote:
+      'ATLAS puso estos registros a disposición del asistente; no se puede saber cuáles usó realmente.',
+    written: 'registrado en este turno',
+    fragment: 'fragmento {index}/{total}',
+    policyLimit: 'límite autónomo {percent}%',
+    decisionApproved: '{date} · aprobada {percent}%',
+    decisionRejected: '{date} · rechazada (pedía {percent}%)',
+    kinds: {
+      document: 'Documento',
+      policy: 'Política',
+      rule: 'Regla de aprobación',
+      client: 'Cliente',
+      decision: 'Decisión',
+      evidence: 'Evidencia',
+    },
+  },
   settings: {
     subtitle:
       'Elige qué servicio de IA usa ATLAS. Los cambios se aplican sin reiniciar la aplicación.',

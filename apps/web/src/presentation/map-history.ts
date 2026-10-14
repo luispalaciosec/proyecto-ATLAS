@@ -1,8 +1,11 @@
+import type { ChatSourcesProduct } from './chat-sources.js';
+
 export interface HistoryMessageProduct {
   readonly id: string;
   readonly role: 'user' | 'assistant';
   readonly content: string;
   readonly createdAt: string;
+  readonly sources?: ChatSourcesProduct;
 }
 
 export interface HistoryResponseProduct {
@@ -15,6 +18,7 @@ interface RawHistoryMessage {
   readonly role: string;
   readonly content: string;
   readonly createdAt?: string;
+  readonly sources?: ChatSourcesProduct;
 }
 
 export function mapSessionHistoryToProduct(
@@ -40,6 +44,9 @@ export function mapSessionHistoryToProduct(
           typeof message.createdAt === 'string' && message.createdAt.trim().length > 0
             ? message.createdAt
             : new Date(baseTime + index * 1000).toISOString(),
+        ...(message.role === 'assistant' && message.sources !== undefined
+          ? { sources: message.sources }
+          : {}),
       };
       index += 1;
       return entry;

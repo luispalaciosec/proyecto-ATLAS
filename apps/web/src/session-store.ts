@@ -14,6 +14,8 @@ import {
   type WorkspacePaths,
 } from '@atlas/cli';
 
+import { ChatSourcesBuilder } from './lib/chat-sources/build-chat-sources.js';
+import type { ChatSourcesProduct } from './presentation/chat-sources.js';
 import {
   mapSessionHistoryToProduct,
   type HistoryResponseProduct,
@@ -118,6 +120,8 @@ export class SessionStore {
   readonly #deterministicHistory = new Map<string, UiHistoryMessage[]>();
   readonly #activityLog = new Map<string, RawActivityEvent[]>();
   readonly #historyTimestamps = new Map<string, Map<number, string>>();
+  /** Sources of each assistant answer, keyed by its index in session.history. */
+  readonly #historySources = new Map<string, Map<number, ChatSourcesProduct>>();
   readonly #conversationMeta = new Map<
     string,
     { readonly conversationId: string; readonly createdAt: string }
@@ -220,6 +224,58 @@ export class SessionStore {
     }
 
     this.#historyTimestamps.set(persisted.workspace, stamps);
+
+    const sources = new Map<number, ChatSourcesProduct>();
+
+    for (const [index, value] of Object.entries(persisted.sourcesByIndex ?? {})) {
+      if (Array.isArray(value?.tools) && Array.isArray(value?.context)) {
+        sources.set(Number(index), value);
+      }
+    }
+
+    this.#historySources.set(persisted.workspace, sources);
+  }
+
+  /**
+   * Builds and remembers the sources of the turn that just ran (LLM mode only). Never throws:
+   * the answer must not fail because its sources could not be rebuilt.
+   */
+  async recordTurnSources(
+    workspaceKey: string | undefined,
+    session: ChatSessionState,
+    contextSnippets: readonly string[],
+  ): Promise<ChatSourcesProduct | undefined> {
+    const key = workspaceKey?.trim() || 'default';
+    const turnStart = session.turnBoundaries[session.turnBoundaries.length - 1] ?? 0;
+    let answerIndex = -1;
+
+    for (let index = session.history.length - 1; index >= turnStart; index -= 1) {
+      const message = session.history[index];
+
+      if (message?.role === 'assistant' && message.content.trim().length > 0) {
+        answerIndex = index;
+        break;
+      }
+    }
+
+    if (answerIndex < 0) {
+      return undefined;
+    }
+
+    try {
+      const sources = await new ChatSourcesBuilder(session.client).build(
+        session.history.slice(turnStart),
+        contextSnippets,
+      );
+      const byIndex = this.#historySources.get(key) ?? new Map<number, ChatSourcesProduct>();
+
+      byIndex.set(answerIndex, sources);
+      this.#historySources.set(key, byIndex);
+
+      return sources;
+    } catch {
+      return undefined;
+    }
   }
 
   persistSession(workspaceKey: string | undefined, session: ChatSessionState): void {
@@ -255,6 +311,7 @@ export class SessionStore {
       ...(session.lastTurn !== undefined ? { lastTurn: session.lastTurn } : {}),
       deterministicHistory: this.#deterministicHistory.get(key) ?? [],
       historyTimestamps: stamps,
+      historySources: this.#historySources.get(key) ?? new Map<number, ChatSourcesProduct>(),
     });
   }
 
@@ -501,6 +558,7 @@ export class SessionStore {
     const key = workspaceKey?.trim() || 'default';
     this.#bootstrapWorkspace(key);
     const stamps = this.#historyTimestamps.get(key) ?? new Map<number, string>();
+    const sources = this.#historySources.get(key) ?? new Map<number, ChatSourcesProduct>();
 
     const fromSession = session.history
       .map((message, index) =>
@@ -508,6 +566,7 @@ export class SessionStore {
           role: message.role,
           content: message.content,
           ...(stamps.has(index) ? { createdAt: stamps.get(index) } : {}),
+          ...(sources.has(index) ? { sources: sources.get(index) } : {}),
         }),
       )
       .filter(

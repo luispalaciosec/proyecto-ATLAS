@@ -1,3 +1,4 @@
+import type { ChatSourcesProduct } from './chat-sources.js';
 import { t } from '../i18n/index.js';
 
 export interface ChatReasoningStepProduct {
@@ -30,6 +31,7 @@ export interface ChatApiPayload {
     readonly selected?: number;
     readonly total_candidates?: number;
   };
+  readonly sources?: ChatSourcesProduct;
 }
 
 export interface ChatMetricsProduct {
@@ -45,6 +47,7 @@ export interface ProductChatView {
   readonly technicalDetails: string;
   readonly reasoningSteps: readonly ChatReasoningStepProduct[];
   readonly metrics: ChatMetricsProduct;
+  readonly sources?: ChatSourcesProduct;
 }
 
 function mapReasoningStepProduct(type: string, preview?: string): ChatReasoningStepProduct {
@@ -126,6 +129,7 @@ export function mapChatResponse(payload: ChatApiPayload, fallbackElapsedMs = 0):
       technicalDetails,
       reasoningSteps: mapReasoningStepsFromPayload(payload.llm_reasoning_steps),
       metrics: mapMetrics(payload, fallbackElapsedMs),
+      ...(payload.sources !== undefined ? { sources: payload.sources } : {}),
     };
   }
 

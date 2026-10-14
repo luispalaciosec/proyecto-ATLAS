@@ -3,6 +3,7 @@ import { dirname } from 'node:path';
 
 import type { LlmMessage } from '@atlas/sdk';
 
+import type { ChatSourcesProduct } from '../../presentation/chat-sources.js';
 import type { UiHistoryMessage } from './types.js';
 import { resolveConversationFilePath } from './workspace-storage-paths.js';
 
@@ -30,6 +31,8 @@ export interface PersistedConversationFile {
   readonly turnBoundaries: readonly number[];
   readonly lastTurn?: PersistedLastTurn;
   readonly deterministicHistory: readonly PersistedHistoryMessage[];
+  /** Sources of each assistant answer, keyed by its index in `history`. */
+  readonly sourcesByIndex?: Readonly<Record<string, ChatSourcesProduct>>;
 }
 
 export interface ConversationPersistInput {
@@ -45,6 +48,7 @@ export interface ConversationPersistInput {
   readonly lastTurn?: PersistedLastTurn;
   readonly deterministicHistory: readonly UiHistoryMessage[];
   readonly historyTimestamps: ReadonlyMap<number, string>;
+  readonly historySources?: ReadonlyMap<number, ChatSourcesProduct>;
 }
 
 function normalizeWorkspaceKey(workspaceKey: string | undefined): string {
@@ -196,6 +200,9 @@ export function writePersistedConversation(
     turnBoundaries: Object.freeze([...input.turnBoundaries]),
     ...(input.lastTurn !== undefined ? { lastTurn: input.lastTurn } : {}),
     deterministicHistory: visibleHistory,
+    ...(input.historySources !== undefined && input.historySources.size > 0
+      ? { sourcesByIndex: Object.fromEntries(input.historySources) }
+      : {}),
   });
 
   try {

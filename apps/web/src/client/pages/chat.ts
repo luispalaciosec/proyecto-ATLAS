@@ -2,6 +2,8 @@ import { formatWorkingContext } from '../lib/brand-context.js';
 import { renderCompletedReasoningSummary, startSimulatedReasoning } from '../lib/chat-reasoning.js';
 import { copyTextToClipboard } from '../lib/copy-text.js';
 import { renderMessageMetrics } from '../lib/format-chat-metrics.js';
+import { renderChatSources } from '../lib/chat-sources.js';
+import { hasChatSources } from '../../presentation/chat-sources.js';
 import { appendExpandableDetails } from '../lib/expandable-details.js';
 import { createSendIcon, createSendSpinner } from '../lib/icons.js';
 import { t } from '../../i18n/index.js';
@@ -346,6 +348,10 @@ function renderMessageElement(message: UiChatMessage): HTMLElement {
     element.append(renderMessageMetrics(message.metrics));
   }
 
+  if (message.kind === 'assistant' && hasChatSources(message.sources)) {
+    element.append(renderChatSources(message.sources!));
+  }
+
   if (message.kind === 'error') {
     const panel = document.createElement('div');
     panel.className = 'error-panel';
@@ -417,6 +423,7 @@ async function submitChatMessage(message: string, options?: SubmitChatOptions): 
         inputTokens: view.metrics.inputTokens,
         outputTokens: view.metrics.outputTokens,
       },
+      ...(view.sources !== undefined ? { sources: view.sources } : {}),
     });
     patchState({
       chatLoading: false,

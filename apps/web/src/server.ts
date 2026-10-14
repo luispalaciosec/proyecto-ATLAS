@@ -22,6 +22,7 @@ import {
   BrandReservedError,
   BrandValidationError,
 } from './presentation/brand-errors.js';
+import type { ChatSourcesProduct } from './presentation/chat-sources.js';
 import { mapChatResponse } from './presentation/map-chat-response.js';
 import { resolveWebWorkspacesRoot } from './lib/web-persistence/workspace-storage-paths.js';
 import type { ActivityItemType } from './presentation/map-activity.js';
@@ -357,16 +358,22 @@ export function createWebServer(
         typeof request.body?.workspace === 'string' ? request.body.workspace : undefined;
       const session = await sessionStore.getOrCreate(workspace);
       const payload = await executeChatTurn(sessionStore.atlasService, session, goal);
+      let sources: ChatSourcesProduct | undefined;
 
       if (payload.mode === 'deterministic') {
         const view = mapChatResponse(payload);
         sessionStore.recordDeterministicExchange(workspace, goal, view.assistantMessage);
       } else {
+        sources = await sessionStore.recordTurnSources(
+          workspace,
+          session,
+          payload.retrieval.prior_goals,
+        );
         sessionStore.persistSession(workspace, session);
       }
 
       sessionStore.recordConversationActivity(workspace, payload);
-      response.json(payload);
+      response.json(sources !== undefined ? { ...payload, sources } : payload);
     } catch (error) {
       const workspace =
         typeof request.body?.workspace === 'string' ? request.body.workspace : undefined;
